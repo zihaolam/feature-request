@@ -16,7 +16,11 @@ export default defineConfig({
   },
   server: {
     port: 3300,
-    proxy: { "/api": "http://localhost:8787", "/auth": "http://localhost:8787", "/widget.js": "http://localhost:8787" },
+    proxy: {
+      "/api": "http://localhost:8787",
+      "/auth": "http://localhost:8787",
+      "/widget.js": "http://localhost:8787",
+    },
   },
   build: {
     outDir: fileURLToPath(new URL("../../dist/client", import.meta.url)),

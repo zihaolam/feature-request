@@ -8,7 +8,11 @@ export function timeAgo(input: string | number): string {
   if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(s / 3600), "hour");
   if (abs < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
-  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(t).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function dateTime(input: string | number): string {
@@ -24,7 +28,10 @@ export function dateTime(input: string | number): string {
 export function initials(email: string): string {
   const name = email.split("@")[0] ?? email;
   const parts = name.split(/[._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || name.slice(0, 2).toUpperCase();
+  return (
+    ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() ||
+    name.slice(0, 2).toUpperCase()
+  );
 }
 
 export function hostPath(url: string): string {

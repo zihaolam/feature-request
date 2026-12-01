@@ -19,14 +19,21 @@ export function randomToken(bytes = 32): string {
 }
 
 export async function sha256b64url(input: string): Promise<string> {
-  return base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input)));
+  return base64url(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input)),
+  );
 }
 
 export function toHex(buf: ArrayBuffer): string {
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return [...new Uint8Array(buf)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+export async function hmacSha256Hex(
+  secret: string,
+  message: string,
+): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -34,7 +41,9 @@ export async function hmacSha256Hex(secret: string, message: string): Promise<st
     false,
     ["sign"],
   );
-  return toHex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return toHex(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)),
+  );
 }
 
 /** Constant-time-ish string compare for equal length secrets. */
@@ -50,7 +59,8 @@ export function now(): number {
 }
 
 export function clip(value: unknown, max: number): string {
-  const s = typeof value === "string" ? value : value == null ? "" : String(value);
+  const s =
+    typeof value === "string" ? value : value == null ? "" : String(value);
   return s.length > max ? s.slice(0, max) : s;
 }
 

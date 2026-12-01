@@ -48,7 +48,13 @@ ${script}
 </html>`;
 }
 
-export function approvePage(o: { email: string; origin: string; handoff: string; challenge: string; projectName: string | null }) {
+export function approvePage(o: {
+  email: string;
+  origin: string;
+  handoff: string;
+  challenge: string;
+  projectName: string | null;
+}) {
   return layout(
     "Sign in to Feature Requests",
     `<h1>Allow this site to submit requests as you?</h1>
@@ -68,8 +74,15 @@ export function approvePage(o: { email: string; origin: string; handoff: string;
   );
 }
 
-export function donePage(o: { origin: string; handoff: string; email: string }) {
-  const data = JSON.stringify({ origin: o.origin, handoff: o.handoff }).replace(/</g, "\\u003c");
+export function donePage(o: {
+  origin: string;
+  handoff: string;
+  email: string;
+}) {
+  const data = JSON.stringify({ origin: o.origin, handoff: o.handoff }).replace(
+    /</g,
+    "\\u003c",
+  );
   return layout(
     "Signed in",
     `<div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
@@ -88,5 +101,8 @@ export function donePage(o: { origin: string; handoff: string; email: string }) 
 }
 
 export function errorPage(message: string) {
-  return layout("Feature Requests", `<h1>Something went wrong</h1><p>${escapeHtml(message)}</p>`);
+  return layout(
+    "Feature Requests",
+    `<h1>Something went wrong</h1><p>${escapeHtml(message)}</p>`,
+  );
 }

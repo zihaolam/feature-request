@@ -8,7 +8,11 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { requestQuery } from "./api";
 import AppSidebar, { VIEW_LABELS } from "./AppSidebar";
 import ProjectsView, { NewProjectButton } from "./ProjectsView";
@@ -21,7 +25,10 @@ import WebhooksView, { NewWebhookButton } from "./WebhooksView";
 export default function App() {
   const { view, query } = useRoute();
   const requestId = view === "request" ? query.get("id") : null;
-  const request = useQuery({ ...requestQuery(requestId ?? ""), enabled: requestId !== null });
+  const request = useQuery({
+    ...requestQuery(requestId ?? ""),
+    enabled: requestId !== null,
+  });
   const back = query.get("back");
   const parent = back === "all" ? "all" : "mine";
 
@@ -39,7 +46,12 @@ export default function App() {
     }
   };
 
-  const page = view === "request" ? (request.data ? `#${request.data.number} ${request.data.title}` : "Request") : VIEW_LABELS[view];
+  const page =
+    view === "request"
+      ? request.data
+        ? `#${request.data.number} ${request.data.title}`
+        : "Request"
+      : VIEW_LABELS[view];
 
   return (
     <SidebarProvider className="h-dvh">
@@ -47,13 +59,18 @@ export default function App() {
       <SidebarInset className="min-w-0 bg-muted/40">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
           <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+          <Separator
+            orientation="vertical"
+            className="mr-2 data-[orientation=vertical]:h-4"
+          />
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap">
               {view === "request" && (
                 <>
                   <BreadcrumbItem className="shrink-0">
-                    <BreadcrumbLink href={hrefOf(parent)}>{VIEW_LABELS[parent]}</BreadcrumbLink>
+                    <BreadcrumbLink href={hrefOf(parent)}>
+                      {VIEW_LABELS[parent]}
+                    </BreadcrumbLink>
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />
                 </>
@@ -70,7 +87,9 @@ export default function App() {
             {view === "webhooks" && <NewWebhookButton />}
           </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">{body()}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+          {body()}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

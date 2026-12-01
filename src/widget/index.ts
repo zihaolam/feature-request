@@ -33,9 +33,15 @@ const I = {
   target: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,
 };
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const isMac =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/.test(navigator.platform);
 
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: string): HTMLElementTagNameMap[K] {
+function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls?: string,
+  html?: string,
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
   if (html !== undefined) el.innerHTML = html;
@@ -43,7 +49,13 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: s
 }
 
 function escapeText(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
 }
 
 function b64url(bytes: Uint8Array): string {
@@ -52,8 +64,14 @@ function b64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-const randomB64 = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256 = async (s: string) => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
+const randomB64 = (n: number) =>
+  b64url(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s: string) =>
+  b64url(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+    ),
+  );
 
 function safeStorage<T>(fn: () => T, fallback: T): T {
   try {
@@ -86,16 +104,28 @@ class Widget {
   private token: string | null;
   private email: string | null;
   private projectName: string | null = null;
-  private pendingAuth: { handoff: string; verifier: string; started: number; timer: number } | null = null;
+  private pendingAuth: {
+    handoff: string;
+    verifier: string;
+    started: number;
+    timer: number;
+  } | null = null;
   private raf = 0;
 
   constructor(cfg: Config) {
     this.cfg = cfg;
-    this.token = safeStorage(() => localStorage.getItem(this.key("token")), null);
-    this.email = safeStorage(() => localStorage.getItem(this.key("email")), null);
+    this.token = safeStorage(
+      () => localStorage.getItem(this.key("token")),
+      null,
+    );
+    this.email = safeStorage(
+      () => localStorage.getItem(this.key("email")),
+      null,
+    );
 
     this.host = document.createElement("feature-request-widget");
-    this.host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
+    this.host.style.cssText =
+      "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = css;
@@ -118,7 +148,8 @@ class Widget {
     if (document.querySelector("link[data-feature-request-font]")) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap";
+    link.href =
+      "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap";
     link.setAttribute("data-feature-request-font", "");
     document.head.appendChild(link);
   }
@@ -129,9 +160,15 @@ class Widget {
 
   private async loadProject() {
     try {
-      const res = await fetch(`${this.cfg.api}/api/widget/projects/${encodeURIComponent(this.cfg.projectId)}`);
-      if (res.ok) this.projectName = ((await res.json()) as { name: string }).name;
-      else console.warn(`[feature-request] Unknown project id "${this.cfg.projectId}"`);
+      const res = await fetch(
+        `${this.cfg.api}/api/widget/projects/${encodeURIComponent(this.cfg.projectId)}`,
+      );
+      if (res.ok)
+        this.projectName = ((await res.json()) as { name: string }).name;
+      else
+        console.warn(
+          `[feature-request] Unknown project id "${this.cfg.projectId}"`,
+        );
     } catch {
       /* offline; ignore */
     }
@@ -139,9 +176,15 @@ class Widget {
 
   private async verifyToken() {
     try {
-      const res = await fetch(`${this.cfg.api}/api/widget/me`, { headers: { authorization: `Bearer ${this.token}` } });
+      const res = await fetch(`${this.cfg.api}/api/widget/me`, {
+        headers: { authorization: `Bearer ${this.token}` },
+      });
       if (res.status === 401) this.clearAuth();
-      else if (res.ok) this.setAuth(this.token!, ((await res.json()) as { email: string }).email);
+      else if (res.ok)
+        this.setAuth(
+          this.token!,
+          ((await res.json()) as { email: string }).email,
+        );
     } catch {
       /* keep the token; we'll find out on submit */
     }
@@ -171,9 +214,16 @@ class Widget {
   private renderToolbar() {
     this.toolbar = h("div", `toolbar ${this.cfg.position}`);
     this.selectBtn = h("button", "tb-btn tip", I.pointer) as HTMLButtonElement;
-    this.selectBtn.setAttribute("data-tip", "Select an element to request a feature");
-    this.selectBtn.setAttribute("aria-label", "Request a feature on an element");
-    this.selectBtn.onclick = () => (this.selecting ? this.stopSelecting() : this.startSelecting());
+    this.selectBtn.setAttribute(
+      "data-tip",
+      "Select an element to request a feature",
+    );
+    this.selectBtn.setAttribute(
+      "aria-label",
+      "Request a feature on an element",
+    );
+    this.selectBtn.onclick = () =>
+      this.selecting ? this.stopSelecting() : this.startSelecting();
 
     const newBtn = h("button", "tb-btn tip", I.plus) as HTMLButtonElement;
     newBtn.setAttribute("data-tip", "New feature request");
@@ -196,12 +246,19 @@ class Widget {
     const head = h(
       "div",
       "menu-head",
-      this.email ? `Signed in as <b>${escapeText(this.email)}</b>` : "Not signed in",
+      this.email
+        ? `Signed in as <b>${escapeText(this.email)}</b>`
+        : "Not signed in",
     );
-    if (this.projectName) head.innerHTML += `<br/>Project <b>${escapeText(this.projectName)}</b>`;
+    if (this.projectName)
+      head.innerHTML += `<br/>Project <b>${escapeText(this.projectName)}</b>`;
     m.appendChild(head);
     const item = (icon: string, label: string, fn: () => void, cls = "") => {
-      const b = h("button", `menu-item ${cls}`, `${icon}<span>${escapeText(label)}</span>`);
+      const b = h(
+        "button",
+        `menu-item ${cls}`,
+        `${icon}<span>${escapeText(label)}</span>`,
+      );
       b.onclick = () => {
         this.closeMenu();
         fn();
@@ -210,9 +267,15 @@ class Widget {
     };
     item(I.pointer, "Select element", () => this.startSelecting());
     item(I.plus, "New request", () => this.openComposer(null));
-    item(I.list, "My requests", () => window.open(`${this.cfg.api}/#/mine?project=${encodeURIComponent(this.cfg.projectId)}`, "_blank"));
+    item(I.list, "My requests", () =>
+      window.open(
+        `${this.cfg.api}/#/mine?project=${encodeURIComponent(this.cfg.projectId)}`,
+        "_blank",
+      ),
+    );
     m.appendChild(h("div", "menu-sep"));
-    if (this.token) item(I.logOut, "Sign out", () => void this.signOut(), "danger");
+    if (this.token)
+      item(I.logOut, "Sign out", () => void this.signOut(), "danger");
     else item(I.logIn, "Sign in", () => void this.signIn());
     item(I.eyeOff, "Hide toolbar", () => this.hide());
     this.root.appendChild(m);
@@ -250,7 +313,11 @@ class Widget {
     this.show();
     this.selecting = true;
     this.selectBtn.classList.add("active");
-    document.documentElement.style.setProperty("cursor", "crosshair", "important");
+    document.documentElement.style.setProperty(
+      "cursor",
+      "crosshair",
+      "important",
+    );
     this.highlight = h("div", "highlight");
     this.highlight.style.display = "none";
     this.chip = h("div", "chip");
@@ -282,7 +349,8 @@ class Widget {
       top: `${r.top - 2}px`,
       width: `${r.width + 4}px`,
       height: `${r.height + 4}px`,
-      borderRadius: cs.borderRadius && cs.borderRadius !== "0px" ? cs.borderRadius : "3px",
+      borderRadius:
+        cs.borderRadius && cs.borderRadius !== "0px" ? cs.borderRadius : "3px",
     });
     if (!withChip || !this.chip) return;
     const { component, tag } = labelFor(el);
@@ -300,7 +368,14 @@ class Widget {
 
   private elementAt(x: number, y: number): Element | null {
     const els = document.elementsFromPoint(x, y);
-    return els.find((el) => el !== this.host && el !== document.documentElement && el !== document.body) ?? null;
+    return (
+      els.find(
+        (el) =>
+          el !== this.host &&
+          el !== document.documentElement &&
+          el !== document.body,
+      ) ?? null
+    );
   }
 
   // ----------------------------------------------------------------- events
@@ -311,7 +386,15 @@ class Widget {
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "contextmenu", "auxclick"]) {
+    for (const type of [
+      "pointerdown",
+      "mousedown",
+      "pointerup",
+      "mouseup",
+      "dblclick",
+      "contextmenu",
+      "auxclick",
+    ]) {
       window.addEventListener(type, block, true);
     }
     window.addEventListener(
@@ -352,7 +435,8 @@ class Widget {
     const reflow = () => {
       cancelAnimationFrame(this.raf);
       this.raf = requestAnimationFrame(() => {
-        if (this.selecting && this.hovered) this.positionHighlight(this.hovered, true);
+        if (this.selecting && this.hovered)
+          this.positionHighlight(this.hovered, true);
         if (this.composer && this.target) {
           this.positionHighlight(this.target, false);
           this.positionComposer();
@@ -366,10 +450,15 @@ class Widget {
     window.addEventListener("message", (e) => {
       if (e.origin !== this.cfg.api) return;
       const d = e.data as { type?: string; handoff?: string } | null;
-      if (d?.type === "feature-request:signed-in" && this.pendingAuth?.handoff === d.handoff) void this.redeem();
+      if (
+        d?.type === "feature-request:signed-in" &&
+        this.pendingAuth?.handoff === d.handoff
+      )
+        void this.redeem();
     });
     const onReturn = () => {
-      if (this.pendingAuth && document.visibilityState === "visible") void this.redeem();
+      if (this.pendingAuth && document.visibilityState === "visible")
+        void this.redeem();
     };
     window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onReturn);
@@ -399,7 +488,9 @@ class Widget {
     this.root.appendChild(this.composer);
     this.renderComposer();
     this.positionComposer();
-    (this.composer.querySelector(".c-title") as HTMLInputElement | null)?.focus();
+    (
+      this.composer.querySelector(".c-title") as HTMLInputElement | null
+    )?.focus();
   }
 
   close() {
@@ -421,7 +512,12 @@ class Widget {
     const focused = this.composer.querySelector(":focus") as HTMLElement | null;
     const cls = focused?.className;
     this.renderComposer();
-    if (cls) (this.composer.querySelector(`.${cls.split(" ")[0]}`) as HTMLElement | null)?.focus();
+    if (cls)
+      (
+        this.composer.querySelector(
+          `.${cls.split(" ")[0]}`,
+        ) as HTMLElement | null
+      )?.focus();
   }
 
   private renderComposer() {
@@ -476,11 +572,18 @@ class Widget {
     };
     title.onkeydown = onKey;
     desc.onkeydown = onKey;
-    for (const t of [title, desc]) t.onkeyup = t.onkeypress = (e) => e.stopPropagation();
-    (c.querySelector(".c-close") as HTMLButtonElement).onclick = () => this.closeComposer();
-    (c.querySelector(".c-cancel") as HTMLButtonElement).onclick = () => this.closeComposer();
-    (c.querySelector(".c-submit") as HTMLButtonElement | null)?.addEventListener("click", () => void this.submit());
-    (c.querySelector(".c-signin") as HTMLButtonElement | null)?.addEventListener("click", () => void this.signIn());
+    for (const t of [title, desc])
+      t.onkeyup = t.onkeypress = (e) => e.stopPropagation();
+    (c.querySelector(".c-close") as HTMLButtonElement).onclick = () =>
+      this.closeComposer();
+    (c.querySelector(".c-cancel") as HTMLButtonElement).onclick = () =>
+      this.closeComposer();
+    (
+      c.querySelector(".c-submit") as HTMLButtonElement | null
+    )?.addEventListener("click", () => void this.submit());
+    (
+      c.querySelector(".c-signin") as HTMLButtonElement | null
+    )?.addEventListener("click", () => void this.signIn());
   }
 
   private positionComposer() {
@@ -495,7 +598,11 @@ class Widget {
       left = r.left;
       top = r.bottom + 10;
       if (top + cr.height > innerHeight - margin) top = r.top - cr.height - 10;
-      if (top < margin) top = Math.min(innerHeight - cr.height - margin, Math.max(margin, r.top + 10));
+      if (top < margin)
+        top = Math.min(
+          innerHeight - cr.height - margin,
+          Math.max(margin, r.top + 10),
+        );
     } else {
       const tr = this.toolbar.getBoundingClientRect();
       left = tr.left + tr.width / 2 - cr.width / 2;
@@ -521,7 +628,10 @@ class Widget {
     try {
       const res = await fetch(`${this.cfg.api}/api/widget/requests`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${this.token}`,
+        },
         body: JSON.stringify({
           projectId: this.cfg.projectId,
           title: this.draft.title.trim(),
@@ -530,7 +640,11 @@ class Widget {
           pageTitle: document.title,
           element: this.info,
           context: {
-            viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
+            viewport: {
+              width: innerWidth,
+              height: innerHeight,
+              dpr: devicePixelRatio,
+            },
             scroll: { x: scrollX, y: scrollY },
             userAgent: navigator.userAgent,
             language: navigator.language,
@@ -551,9 +665,15 @@ class Widget {
             : "Couldn't submit your request. Please try again.";
         return;
       }
-      const created = (await res.json()) as { number: number; dashboard_url: string };
+      const created = (await res.json()) as {
+        number: number;
+        dashboard_url: string;
+      };
       this.closeComposer();
-      this.showToast(`Request #${created.number} submitted`, created.dashboard_url);
+      this.showToast(
+        `Request #${created.number} submitted`,
+        created.dashboard_url,
+      );
     } catch {
       this.error = "Network error — couldn't reach the feature request server.";
     } finally {
@@ -566,7 +686,9 @@ class Widget {
     this.toast?.remove();
     const t = h("div", `toast ${this.cfg.position}`);
     t.innerHTML = `<span class="ok">${I.check}</span><span>${escapeText(message)}</span>${
-      href ? `<a href="${escapeText(href)}" target="_blank" rel="noopener">View</a>` : ""
+      href
+        ? `<a href="${escapeText(href)}" target="_blank" rel="noopener">View</a>`
+        : ""
     }`;
     this.root.appendChild(t);
     this.toast = t;
@@ -588,8 +710,16 @@ class Widget {
     }
     if (!this.pendingAuth) {
       const verifier = randomB64(32);
-      this.pendingAuth = { handoff: randomB64(24), verifier, started: Date.now(), timer: 0 };
-      this.pendingAuth.timer = window.setInterval(() => void this.redeem(), 2000);
+      this.pendingAuth = {
+        handoff: randomB64(24),
+        verifier,
+        started: Date.now(),
+        timer: 0,
+      };
+      this.pendingAuth.timer = window.setInterval(
+        () => void this.redeem(),
+        2000,
+      );
     }
     const p = this.pendingAuth;
     const url = new URL("/auth/widget", this.cfg.api);
@@ -607,7 +737,8 @@ class Widget {
   private async redeem() {
     const p = this.pendingAuth;
     if (!p || this.redeeming) return;
-    if (Date.now() - p.started > 10 * 60 * 1000) return this.cancelPendingAuth();
+    if (Date.now() - p.started > 10 * 60 * 1000)
+      return this.cancelPendingAuth();
     this.redeeming = true;
     try {
       const res = await fetch(`${this.cfg.api}/api/widget/auth/redeem`, {
@@ -616,7 +747,10 @@ class Widget {
         body: JSON.stringify({ handoff: p.handoff, verifier: p.verifier }),
       });
       if (res.status === 200) {
-        const body = (await res.json()) as { token: string; email: string | null };
+        const body = (await res.json()) as {
+          token: string;
+          email: string | null;
+        };
         this.cancelPendingAuth();
         this.setAuth(body.token, body.email);
         this.showToast(`Signed in${body.email ? ` as ${body.email}` : ""}`);
@@ -667,18 +801,26 @@ declare global {
   if (typeof window === "undefined" || window.FeatureRequest) return;
   const script =
     (document.currentScript as HTMLScriptElement | null) ??
-    document.querySelector<HTMLScriptElement>("script[data-project-id][src*='widget']");
+    document.querySelector<HTMLScriptElement>(
+      "script[data-project-id][src*='widget']",
+    );
   const projectId = script?.dataset.projectId;
   if (!projectId) {
-    console.warn("[feature-request] Missing data-project-id on the widget <script> tag.");
+    console.warn(
+      "[feature-request] Missing data-project-id on the widget <script> tag.",
+    );
     return;
   }
-  const api = (script?.dataset.api || (script?.src ? new URL(script.src).origin : location.origin)).replace(/\/+$/, "");
+  const api = (
+    script?.dataset.api ||
+    (script?.src ? new URL(script.src).origin : location.origin)
+  ).replace(/\/+$/, "");
   const pos = script?.dataset.position;
   const position: Position = pos === "right" || pos === "left" ? pos : "center";
   const start = () => {
     window.FeatureRequest = new Widget({ projectId, api, position });
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
 })();

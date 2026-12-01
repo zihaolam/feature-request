@@ -8,7 +8,9 @@ const jwksCache = new Map<string, JWTVerifyGetKey>();
 function jwks(teamDomain: string): JWTVerifyGetKey {
   let set = jwksCache.get(teamDomain);
   if (!set) {
-    set = createRemoteJWKSet(new URL(`https://${teamDomain}/cdn-cgi/access/certs`));
+    set = createRemoteJWKSet(
+      new URL(`https://${teamDomain}/cdn-cgi/access/certs`),
+    );
     jwksCache.set(teamDomain, set);
   }
   return set;
@@ -23,7 +25,10 @@ function normaliseTeamDomain(raw: string): string {
  * `Cf-Access-Jwt-Assertion` header (and the `CF_Authorization` cookie). We always verify it
  * ourselves so the worker stays safe even if it is reached by a route Access does not cover.
  */
-export async function getAccessUser(req: Request, env: Env): Promise<User | null> {
+export async function getAccessUser(
+  req: Request,
+  env: Env,
+): Promise<User | null> {
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
     // Local development escape hatch. Never set DEV_USER_EMAIL in production.
     if (env.DEV_USER_EMAIL) return { email: env.DEV_USER_EMAIL.toLowerCase() };
@@ -47,7 +52,10 @@ export async function getAccessUser(req: Request, env: Env): Promise<User | null
   }
 }
 
-function getCookieFromHeader(header: string | null, name: string): string | null {
+function getCookieFromHeader(
+  header: string | null,
+  name: string,
+): string | null {
   if (!header) return null;
   for (const part of header.split(";")) {
     const [k, ...v] = part.trim().split("=");
@@ -60,7 +68,9 @@ function getCookieFromHeader(header: string | null, name: string): string | null
 export const requireAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = await getAccessUser(c.req.raw, c.env);
   if (!user) {
-    const configured = Boolean(c.env.ACCESS_TEAM_DOMAIN && c.env.ACCESS_AUD) || Boolean(c.env.DEV_USER_EMAIL);
+    const configured =
+      Boolean(c.env.ACCESS_TEAM_DOMAIN && c.env.ACCESS_AUD) ||
+      Boolean(c.env.DEV_USER_EMAIL);
     return c.json(
       {
         error: configured
@@ -81,7 +91,10 @@ export const requireAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const HANDOFF_TTL_MS = 10 * 60 * 1000;
 
-export async function issueWidgetToken(env: Env, email: string): Promise<string> {
+export async function issueWidgetToken(
+  env: Env,
+  email: string,
+): Promise<string> {
   const token = `frt_${randomToken()}`;
   const t = now();
   await env.DB.prepare(
@@ -92,11 +105,16 @@ export async function issueWidgetToken(env: Env, email: string): Promise<string>
   return token;
 }
 
-export async function getWidgetUser(req: Request, env: Env): Promise<User | null> {
+export async function getWidgetUser(
+  req: Request,
+  env: Env,
+): Promise<User | null> {
   const auth = req.headers.get("authorization");
   const m = auth?.match(/^Bearer\s+(frt_[A-Za-z0-9_-]+)$/);
   if (!m) return null;
-  const row = await env.DB.prepare("SELECT email, expires_at FROM widget_tokens WHERE token_hash = ?")
+  const row = await env.DB.prepare(
+    "SELECT email, expires_at FROM widget_tokens WHERE token_hash = ?",
+  )
     .bind(await sha256b64url(m[1]))
     .first<{ email: string; expires_at: number }>();
   if (!row || row.expires_at < now()) return null;
@@ -104,12 +122,19 @@ export async function getWidgetUser(req: Request, env: Env): Promise<User | null
 }
 
 export async function revokeWidgetToken(req: Request, env: Env): Promise<void> {
-  const m = req.headers.get("authorization")?.match(/^Bearer\s+(frt_[A-Za-z0-9_-]+)$/);
+  const m = req.headers
+    .get("authorization")
+    ?.match(/^Bearer\s+(frt_[A-Za-z0-9_-]+)$/);
   if (!m) return;
-  await env.DB.prepare("DELETE FROM widget_tokens WHERE token_hash = ?").bind(await sha256b64url(m[1])).run();
+  await env.DB.prepare("DELETE FROM widget_tokens WHERE token_hash = ?")
+    .bind(await sha256b64url(m[1]))
+    .run();
 }
 
-export const requireWidgetToken: MiddlewareHandler<AppEnv> = async (c, next) => {
+export const requireWidgetToken: MiddlewareHandler<AppEnv> = async (
+  c,
+  next,
+) => {
   const user = await getWidgetUser(c.req.raw, c.env);
   if (!user) return c.json({ error: "unauthorized" }, 401);
   c.set("user", user);

@@ -17,18 +17,40 @@ export interface ElementInfo {
   componentStack: ComponentFrame[];
 }
 
-const INTERESTING_ATTRS = ["data-testid", "data-test", "data-cy", "aria-label", "role", "name", "href", "type", "placeholder", "alt", "title"];
+const INTERESTING_ATTRS = [
+  "data-testid",
+  "data-test",
+  "data-cy",
+  "aria-label",
+  "role",
+  "name",
+  "href",
+  "type",
+  "placeholder",
+  "alt",
+  "title",
+];
 
 function cssEscape(s: string): string {
-  return typeof CSS !== "undefined" && CSS.escape ? CSS.escape(s) : s.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
+  return typeof CSS !== "undefined" && CSS.escape
+    ? CSS.escape(s)
+    : s.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
 }
 
 export function buildSelector(el: Element): string {
   const parts: string[] = [];
   let node: Element | null = el;
-  while (node && node.nodeType === 1 && node !== document.documentElement && parts.length < 8) {
+  while (
+    node &&
+    node.nodeType === 1 &&
+    node !== document.documentElement &&
+    parts.length < 8
+  ) {
     const tag = node.tagName.toLowerCase();
-    if (node.id && document.querySelectorAll(`#${cssEscape(node.id)}`).length === 1) {
+    if (
+      node.id &&
+      document.querySelectorAll(`#${cssEscape(node.id)}`).length === 1
+    ) {
       parts.unshift(`#${cssEscape(node.id)}`);
       break;
     }
@@ -40,8 +62,11 @@ export function buildSelector(el: Element): string {
     let part = tag;
     const parent: Element | null = node.parentElement;
     if (parent) {
-      const siblings = Array.from(parent.children).filter((c) => c.tagName === node!.tagName);
-      if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(node) + 1})`;
+      const siblings = Array.from(parent.children).filter(
+        (c) => c.tagName === node!.tagName,
+      );
+      if (siblings.length > 1)
+        part += `:nth-of-type(${siblings.indexOf(node) + 1})`;
     }
     parts.unshift(part);
     node = parent;
@@ -52,7 +77,11 @@ export function buildSelector(el: Element): string {
 type Fiber = {
   type: unknown;
   return: Fiber | null;
-  _debugSource?: { fileName?: string; lineNumber?: number; columnNumber?: number };
+  _debugSource?: {
+    fileName?: string;
+    lineNumber?: number;
+    columnNumber?: number;
+  };
   _debugOwner?: Fiber | null;
 };
 
@@ -60,7 +89,10 @@ function getFiber(el: Element): Fiber | null {
   let node: Element | null = el;
   while (node) {
     for (const key of Object.keys(node)) {
-      if (key.startsWith("__reactFiber$") || key.startsWith("__reactInternalInstance$")) {
+      if (
+        key.startsWith("__reactFiber$") ||
+        key.startsWith("__reactInternalInstance$")
+      ) {
         return (node as unknown as Record<string, Fiber>)[key];
       }
     }
@@ -76,7 +108,11 @@ function componentName(type: unknown): string | null {
     return t.displayName || t.name || null;
   }
   if (typeof type === "object") {
-    const t = type as { displayName?: string; render?: unknown; type?: unknown };
+    const t = type as {
+      displayName?: string;
+      render?: unknown;
+      type?: unknown;
+    };
     if (t.displayName) return t.displayName;
     if (t.render) return componentName(t.render); // forwardRef
     if (t.type) return componentName(t.type); // memo
@@ -84,7 +120,8 @@ function componentName(type: unknown): string | null {
   return null;
 }
 
-const NOISE = /^(Fragment|Suspense|StrictMode|Provider|Consumer|Context|Router|Routes|Route|Outlet|InnerLayoutRouter|RedirectBoundary|NotFoundBoundary|ErrorBoundary|LoadingBoundary|HotReload|ScrollAndFocusHandler|RenderFromTemplateContext|OuterLayoutRouter|AppRouter|Root)$/;
+const NOISE =
+  /^(Fragment|Suspense|StrictMode|Provider|Consumer|Context|Router|Routes|Route|Outlet|InnerLayoutRouter|RedirectBoundary|NotFoundBoundary|ErrorBoundary|LoadingBoundary|HotReload|ScrollAndFocusHandler|RenderFromTemplateContext|OuterLayoutRouter|AppRouter|Root)$/;
 
 export function getComponentStack(el: Element, max = 6): ComponentFrame[] {
   const frames: ComponentFrame[] = [];
@@ -97,7 +134,9 @@ export function getComponentStack(el: Element, max = 6): ComponentFrame[] {
       const src = fiber._debugSource;
       frames.push({
         name,
-        source: src?.fileName ? `${src.fileName}:${src.lineNumber ?? 0}:${src.columnNumber ?? 0}` : undefined,
+        source: src?.fileName
+          ? `${src.fileName}:${src.lineNumber ?? 0}:${src.columnNumber ?? 0}`
+          : undefined,
       });
     }
     fiber = fiber.return;
@@ -114,8 +153,14 @@ export function collectElementInfo(el: Element): ElementInfo {
   }
   let html = el.outerHTML;
   if (html.length > 4000) html = html.slice(0, 4000) + "…";
-  const text = ((el as HTMLElement).innerText ?? el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-  const classes = typeof el.className === "string" ? el.className.split(/\s+/).filter(Boolean).slice(0, 20) : undefined;
+  const text = ((el as HTMLElement).innerText ?? el.textContent ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 500);
+  const classes =
+    typeof el.className === "string"
+      ? el.className.split(/\s+/).filter(Boolean).slice(0, 20)
+      : undefined;
   return {
     selector: buildSelector(el),
     tag: el.tagName.toLowerCase(),
@@ -124,13 +169,21 @@ export function collectElementInfo(el: Element): ElementInfo {
     text: text || undefined,
     html,
     attributes,
-    rect: { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), width: Math.round(r.width), height: Math.round(r.height) },
+    rect: {
+      x: Math.round(r.x + scrollX),
+      y: Math.round(r.y + scrollY),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+    },
     componentStack: getComponentStack(el),
   };
 }
 
 /** Short label shown on the hover chip, e.g. "LoginForm  button". */
-export function labelFor(el: Element): { component: string | null; tag: string } {
+export function labelFor(el: Element): {
+  component: string | null;
+  tag: string;
+} {
   const stack = getComponentStack(el, 1);
   return { component: stack[0]?.name ?? null, tag: el.tagName.toLowerCase() };
 }

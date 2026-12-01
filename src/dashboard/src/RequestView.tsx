@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2Icon, ExternalLinkIcon, RotateCwIcon, Trash2Icon, XCircleIcon } from "lucide-react";
+import {
+  CheckCircle2Icon,
+  ExternalLinkIcon,
+  RotateCwIcon,
+  Trash2Icon,
+  XCircleIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +16,13 @@ import Loading from "./Loading";
 import { go } from "./route";
 import { StatusSelect } from "./StatusBadge";
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-3 py-1.5 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
@@ -25,7 +37,11 @@ export default function RequestView({ id }: { id: string }) {
   const req = useQuery({ ...requestQuery(id), refetchInterval: 10_000 });
   const redeliver = useMutation({
     mutationFn: () => api(`/requests/${id}/redeliver`, { method: "POST" }),
-    onSuccess: () => setTimeout(() => void qc.invalidateQueries({ queryKey: ["request", id] }), 1500),
+    onSuccess: () =>
+      setTimeout(
+        () => void qc.invalidateQueries({ queryKey: ["request", id] }),
+        1500,
+      ),
   });
   const remove = useMutation({
     mutationFn: () => api(`/requests/${id}`, { method: "DELETE" }),
@@ -39,7 +55,10 @@ export default function RequestView({ id }: { id: string }) {
   if (req.isError) return <LoadError error={req.error} />;
   const r = req.data;
   const el = r.element;
-  const ctx = r.context as { viewport?: { width: number; height: number }; userAgent?: string } | null;
+  const ctx = r.context as {
+    viewport?: { width: number; height: number };
+    userAgent?: string;
+  } | null;
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 lg:grid-cols-[1fr_20rem]">
@@ -50,7 +69,9 @@ export default function RequestView({ id }: { id: string }) {
               <Badge variant="secondary">{r.project.name}</Badge>
               <span>#{r.number}</span>
               <span>·</span>
-              <span title={dateTime(r.created_at)}>{timeAgo(r.created_at)}</span>
+              <span title={dateTime(r.created_at)}>
+                {timeAgo(r.created_at)}
+              </span>
               <span>·</span>
               <span>{r.reporter.email}</span>
             </div>
@@ -58,9 +79,13 @@ export default function RequestView({ id }: { id: string }) {
           </CardHeader>
           <CardContent>
             {r.description ? (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{r.description}</p>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                {r.description}
+              </p>
             ) : (
-              <p className="text-sm text-muted-foreground italic">No description.</p>
+              <p className="text-sm text-muted-foreground italic">
+                No description.
+              </p>
             )}
           </CardContent>
         </Card>
@@ -74,19 +99,33 @@ export default function RequestView({ id }: { id: string }) {
               <dl>
                 <Row label="Element">
                   <code className="font-mono text-xs">&lt;{el.tag}&gt;</code>
-                  {el.text && <span className="text-muted-foreground"> “{el.text.slice(0, 120)}”</span>}
+                  {el.text && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      “{el.text.slice(0, 120)}”
+                    </span>
+                  )}
                 </Row>
                 <Row label="Selector">
-                  <code className="font-mono text-xs break-all">{el.selector}</code>
+                  <code className="font-mono text-xs break-all">
+                    {el.selector}
+                  </code>
                 </Row>
                 {el.componentStack.length > 0 && (
                   <Row label="Components">
                     <div className="flex flex-col gap-0.5">
                       {el.componentStack.map((f, i) => (
                         <div key={i} className="font-mono text-xs">
-                          {i > 0 && <span className="text-muted-foreground">in </span>}
+                          {i > 0 && (
+                            <span className="text-muted-foreground">in </span>
+                          )}
                           {f.name}
-                          {f.source && <span className="text-muted-foreground"> ({f.source})</span>}
+                          {f.source && (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              ({f.source})
+                            </span>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -96,7 +135,11 @@ export default function RequestView({ id }: { id: string }) {
                   <Row label="Attributes">
                     <div className="flex flex-wrap gap-1">
                       {Object.entries(el.attributes).map(([k, v]) => (
-                        <Badge key={k} variant="outline" className="font-mono font-normal">
+                        <Badge
+                          key={k}
+                          variant="outline"
+                          className="font-mono font-normal"
+                        >
                           {k}="{v}"
                         </Badge>
                       ))}
@@ -114,15 +157,23 @@ export default function RequestView({ id }: { id: string }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">Webhook deliveries</CardTitle>
-            <Button variant="outline" size="sm" disabled={redeliver.isPending} onClick={() => redeliver.mutate()}>
-              <RotateCwIcon className={redeliver.isPending ? "animate-spin" : ""} />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={redeliver.isPending}
+              onClick={() => redeliver.mutate()}
+            >
+              <RotateCwIcon
+                className={redeliver.isPending ? "animate-spin" : ""}
+              />
               Redeliver
             </Button>
           </CardHeader>
           <CardContent>
             {r.deliveries.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No deliveries. Add a webhook under Settings → Webhooks to send new requests to your agent.
+                No deliveries. Add a webhook under Settings → Webhooks to send
+                new requests to your agent.
               </p>
             ) : (
               <ul className="divide-y text-sm">
@@ -133,12 +184,17 @@ export default function RequestView({ id }: { id: string }) {
                     ) : (
                       <XCircleIcon className="size-4 text-destructive" />
                     )}
-                    <span className="font-medium">{d.webhook_name ?? d.webhook_id}</span>
+                    <span className="font-medium">
+                      {d.webhook_name ?? d.webhook_id}
+                    </span>
                     <span className="text-muted-foreground">
-                      {d.status_code ?? d.error ?? "no response"} · attempt {d.attempt}
+                      {d.status_code ?? d.error ?? "no response"} · attempt{" "}
+                      {d.attempt}
                       {d.duration_ms !== null && ` · ${d.duration_ms}ms`}
                     </span>
-                    <span className="ml-auto text-muted-foreground">{timeAgo(d.created_at)}</span>
+                    <span className="ml-auto text-muted-foreground">
+                      {timeAgo(d.created_at)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -166,7 +222,9 @@ export default function RequestView({ id }: { id: string }) {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
                   >
-                    <span className="break-all">{r.page.title || r.page.url}</span>
+                    <span className="break-all">
+                      {r.page.title || r.page.url}
+                    </span>
                     <ExternalLinkIcon className="size-3 shrink-0" />
                   </a>
                 </Row>
@@ -178,7 +236,9 @@ export default function RequestView({ id }: { id: string }) {
               )}
               {ctx?.userAgent && (
                 <Row label="Browser">
-                  <span className="text-xs text-muted-foreground">{ctx.userAgent}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {ctx.userAgent}
+                  </span>
                 </Row>
               )}
             </dl>
@@ -190,7 +250,10 @@ export default function RequestView({ id }: { id: string }) {
             className="text-destructive"
             disabled={remove.isPending}
             onClick={() => {
-              if (confirm("Delete this feature request? This cannot be undone.")) remove.mutate();
+              if (
+                confirm("Delete this feature request? This cannot be undone.")
+              )
+                remove.mutate();
             }}
           >
             <Trash2Icon /> Delete request

@@ -1,0 +1,54 @@
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  /** e.g. "acme.cloudflareaccess.com" */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Application Audience (AUD) tag of the Access application. */
+  ACCESS_AUD?: string;
+  /** Local development only: bypass Access and act as this email. */
+  DEV_USER_EMAIL?: string;
+}
+
+export interface User {
+  email: string;
+}
+
+export type AppEnv = { Bindings: Env; Variables: { user: User } };
+
+export const STATUSES = ["open", "triaged", "in_progress", "pr_opened", "done", "wont_do"] as const;
+export type Status = (typeof STATUSES)[number];
+
+export interface ProjectRow {
+  id: string;
+  name: string;
+  description: string;
+  created_by: string;
+  created_at: number;
+}
+
+export interface FeatureRequestRow {
+  id: string;
+  number: number;
+  project_id: string;
+  title: string;
+  description: string;
+  status: Status;
+  reporter_email: string;
+  page_url: string;
+  page_title: string;
+  element: string | null;
+  context: string | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface WebhookRow {
+  id: string;
+  name: string;
+  url: string;
+  secret: string;
+  project_id: string | null;
+  enabled: number;
+  created_by: string;
+  created_at: number;
+}

@@ -1,0 +1,3 @@
+[fmt]
+# Wrangler and Vite write these; Bun writes the lockfile.
+ignorePatterns = ["dist/**", ".wrangler/**", "bun.lock"]

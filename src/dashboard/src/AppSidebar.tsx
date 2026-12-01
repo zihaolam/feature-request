@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { FolderKanbanIcon, InboxIcon, LightbulbIcon, ListIcon, WebhookIcon, type LucideIcon } from "lucide-react";
+import {
+  FolderKanbanIcon,
+  InboxIcon,
+  LightbulbIcon,
+  ListIcon,
+  WebhookIcon,
+  type LucideIcon,
+} from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -54,13 +61,19 @@ function NavGroup({
       <SidebarMenu>
         {views.map(([view, title, Icon]) => (
           <SidebarMenuItem key={view}>
-            <SidebarMenuButton asChild isActive={view === active} tooltip={title}>
+            <SidebarMenuButton
+              asChild
+              isActive={view === active}
+              tooltip={title}
+            >
               <a href={hrefOf(view)} onClick={() => setOpenMobile(false)}>
                 <Icon />
                 <span>{title}</span>
               </a>
             </SidebarMenuButton>
-            {badges?.[view] !== undefined && <SidebarMenuBadge>{badges[view]}</SidebarMenuBadge>}
+            {badges?.[view] !== undefined && (
+              <SidebarMenuBadge>{badges[view]}</SidebarMenuBadge>
+            )}
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
@@ -83,7 +96,9 @@ export default function AppSidebar({ active }: { active: View }) {
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">Feature requests</span>
-                  <span className="truncate text-xs text-muted-foreground">Lawdify</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Lawdify
+                  </span>
                 </div>
               </a>
             </SidebarMenuButton>
@@ -96,19 +111,28 @@ export default function AppSidebar({ active }: { active: View }) {
           label="Settings"
           views={SETTINGS_VIEWS}
           active={active}
-          badges={projects.data ? { projects: projects.data.length } : undefined}
+          badges={
+            projects.data ? { projects: projects.data.length } : undefined
+          }
         />
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="cursor-default hover:bg-transparent">
+            <SidebarMenuButton
+              size="lg"
+              className="cursor-default hover:bg-transparent"
+            >
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-xs font-medium">
                 {me.data ? initials(me.data.email) : "…"}
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{me.data?.email ?? "Loading…"}</span>
-                <span className="truncate text-xs text-muted-foreground">Cloudflare Access</span>
+                <span className="truncate font-medium">
+                  {me.data?.email ?? "Loading…"}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  Cloudflare Access
+                </span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

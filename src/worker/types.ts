@@ -15,7 +15,14 @@ export interface User {
 
 export type AppEnv = { Bindings: Env; Variables: { user: User } };
 
-export const STATUSES = ["open", "triaged", "in_progress", "pr_opened", "done", "wont_do"] as const;
+export const STATUSES = [
+  "open",
+  "triaged",
+  "in_progress",
+  "pr_opened",
+  "done",
+  "wont_do",
+] as const;
 export type Status = (typeof STATUSES)[number];
 
 export interface ProjectRow {

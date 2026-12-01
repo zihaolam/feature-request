@@ -9,22 +9,40 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+export async function api<T>(
+  path: string,
+  init?: RequestInit & { json?: unknown },
+): Promise<T> {
   const { json, ...rest } = init ?? {};
   const res = await fetch(`/api${path}`, {
     credentials: "same-origin",
     ...rest,
-    headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...rest.headers },
+    headers: {
+      ...(json !== undefined ? { "content-type": "application/json" } : {}),
+      ...rest.headers,
+    },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   // Access redirects an expired session to its login page; fetch follows it and gets HTML.
-  if (res.redirected || !res.headers.get("content-type")?.includes("json")) throw new ApiError(401, "signed_out");
+  if (res.redirected || !res.headers.get("content-type")?.includes("json"))
+    throw new ApiError(401, "signed_out");
   const body = await res.json();
-  if (!res.ok) throw new ApiError(res.status, (body as { error?: string }).error ?? "error");
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      (body as { error?: string }).error ?? "error",
+    );
   return body as T;
 }
 
-export const STATUSES = ["open", "triaged", "in_progress", "pr_opened", "done", "wont_do"] as const;
+export const STATUSES = [
+  "open",
+  "triaged",
+  "in_progress",
+  "pr_opened",
+  "done",
+  "wont_do",
+] as const;
 export type Status = (typeof STATUSES)[number];
 
 export const STATUS_LABELS: Record<Status, string> = {
@@ -115,10 +133,17 @@ export interface RequestFilters {
   q?: string | null;
 }
 
-export const meQuery = () => queryOptions({ queryKey: ["me"], queryFn: () => api<{ email: string }>("/me") });
+export const meQuery = () =>
+  queryOptions({
+    queryKey: ["me"],
+    queryFn: () => api<{ email: string }>("/me"),
+  });
 
 export const projectsQuery = () =>
-  queryOptions({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
+  queryOptions({
+    queryKey: ["projects"],
+    queryFn: () => api<Project[]>("/projects"),
+  });
 
 export const requestsQuery = (f: RequestFilters) =>
   queryOptions({
@@ -128,18 +153,27 @@ export const requestsQuery = (f: RequestFilters) =>
       if (f.project) p.set("project", f.project);
       if (f.status) p.set("status", f.status);
       if (f.q) p.set("q", f.q);
-      return api<{ items: FeatureRequest[]; next: number | null }>(`/requests?${p}`);
+      return api<{ items: FeatureRequest[]; next: number | null }>(
+        `/requests?${p}`,
+      );
     },
   });
 
 export const requestQuery = (id: string) =>
   queryOptions({
     queryKey: ["request", id],
-    queryFn: () => api<FeatureRequest & { deliveries: Delivery[] }>(`/requests/${id}`),
+    queryFn: () =>
+      api<FeatureRequest & { deliveries: Delivery[] }>(`/requests/${id}`),
   });
 
 export const webhooksQuery = () =>
-  queryOptions({ queryKey: ["webhooks"], queryFn: () => api<Webhook[]>("/webhooks") });
+  queryOptions({
+    queryKey: ["webhooks"],
+    queryFn: () => api<Webhook[]>("/webhooks"),
+  });
 
 export const deliveriesQuery = (id: string) =>
-  queryOptions({ queryKey: ["deliveries", id], queryFn: () => api<Delivery[]>(`/webhooks/${id}/deliveries`) });
+  queryOptions({
+    queryKey: ["deliveries", id],
+    queryFn: () => api<Delivery[]>(`/webhooks/${id}/deliveries`),
+  });

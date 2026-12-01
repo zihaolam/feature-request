@@ -3,20 +3,24 @@
 A [react-grab](https://github.com/aidenybai/react-grab)-style feature request widget, plus a dashboard to read the requests and send them to webhooks. It all runs on one Cloudflare Worker with D1, behind Cloudflare Access.
 
 - **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
-- **Dashboard** (`src/dashboard`): *My requests*, *All requests* (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
+- **Dashboard** (`src/dashboard`): _My requests_, _All requests_ (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
 - **Worker** (`src/worker`): a Hono API on D1. It checks the Cloudflare Access JWT and sends signed webhooks.
 
 ## Embedding
 
 ```html
-<script src="https://feedback.example.com/widget.js" data-project-id="prj_xxxxxxxxxx" defer></script>
+<script
+  src="https://feedback.example.com/widget.js"
+  data-project-id="prj_xxxxxxxxxx"
+  defer
+></script>
 ```
 
-| Attribute         | Default             | Meaning                                  |
-| ----------------- | ------------------- | ---------------------------------------- |
-| `data-project-id` | required            | Project id from the dashboard's Projects page |
+| Attribute         | Default             | Meaning                                        |
+| ----------------- | ------------------- | ---------------------------------------------- |
+| `data-project-id` | required            | Project id from the dashboard's Projects page  |
 | `data-position`   | `center`            | `center`, `right` or `left` (toolbar position) |
-| `data-api`        | the script's origin | Base URL of the Worker                   |
+| `data-api`        | the script's origin | Base URL of the Worker                         |
 
 You can also control it from code: `window.FeatureRequest.select() / open() / close() / hide() / show() / signIn() / signOut()`. Press `Esc` to cancel and `⌘/Ctrl+Enter` to submit.
 
@@ -38,9 +42,9 @@ Headers: `X-FR-Event` (`feature_request.created` or `ping`), `X-FR-Delivery`, `X
 ## Deploy
 
 ```bash
-npm install
-npx wrangler d1 create feature-request        # paste database_id into wrangler.jsonc
-npm run deploy                                 # build + remote migrations + deploy
+bun install
+bunx wrangler d1 create feature-request       # paste database_id into wrangler.jsonc
+bun run deploy                                # build + remote migrations + deploy
 ```
 
 Then in `wrangler.jsonc`:
@@ -59,10 +63,10 @@ The Worker checks the Access JWT itself on every dashboard and `/auth` route, so
 
 ```bash
 cp .dev.vars.example .dev.vars                 # DEV_USER_EMAIL=you@example.com (skips Access locally)
-npm run db:migrate:local
-npm run dev                                    # builds, then wrangler dev on :8787
+bun run db:migrate:local
+bun run dev                                   # builds, then wrangler dev on :8787
 ```
 
-Open http://localhost:8787 for the dashboard. Create a project, put its id into `example/index.html`, and serve that file from another port (e.g. `python3 -m http.server 5173 -d example`) to try the widget across origins. In dev mode, plain `http://` webhook URLs are allowed so `example/webhook-receiver.mjs` works. To work on the dashboard with hot reload, run `npm run dev:dashboard` on :3300; it forwards requests to wrangler.
+Open http://localhost:8787 for the dashboard. Create a project, put its id into `example/index.html`, and serve that file from another port (e.g. `bunx serve -l 5173 example`) to try the widget across origins. In dev mode, plain `http://` webhook URLs are allowed so `bun run webhook:receiver` (`example/webhook-receiver.ts`) works. To work on the dashboard with hot reload, run `bun run dev:dashboard` on :3300; it forwards requests to wrangler.
 
-`npm run typecheck` checks the worker, the widget and the dashboard.
+Bun does everything: it installs packages (`bun.lock`), runs the scripts, bundles the widget (`Bun.build`, `scripts/build-widget.ts`), checks types (`bun run typecheck`, which runs `bun check` on the worker, widget, dashboard and scripts) and formats (`bun run format`, `bun fmt`). Vite, run with `bunx --bun`, builds the dashboard.

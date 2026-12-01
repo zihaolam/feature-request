@@ -1,8 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { api, STATUSES, STATUS_LABELS, type FeatureRequest, type Status } from "./api";
+import {
+  api,
+  STATUSES,
+  STATUS_LABELS,
+  type FeatureRequest,
+  type Status,
+} from "./api";
 
 const DOT: Record<Status, string> = {
   open: "bg-sky-500",
@@ -31,14 +43,20 @@ export function StatusSelect({ request }: { request: FeatureRequest }) {
   const qc = useQueryClient();
   const update = useMutation({
     mutationFn: (status: Status) =>
-      api<FeatureRequest>(`/requests/${request.id}`, { method: "PATCH", json: { status } }),
+      api<FeatureRequest>(`/requests/${request.id}`, {
+        method: "PATCH",
+        json: { status },
+      }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["request", request.id] });
       void qc.invalidateQueries({ queryKey: ["requests"] });
     },
   });
   return (
-    <Select value={update.variables ?? request.status} onValueChange={(v) => update.mutate(v as Status)}>
+    <Select
+      value={update.variables ?? request.status}
+      onValueChange={(v) => update.mutate(v as Status)}
+    >
       <SelectTrigger size="sm" className="w-40 bg-background">
         <SelectValue />
       </SelectTrigger>

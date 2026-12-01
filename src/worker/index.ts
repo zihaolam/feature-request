@@ -9,8 +9,22 @@ import {
   revokeWidgetToken,
 } from "./auth";
 import { approvePage, donePage, errorPage } from "./pages";
-import { STATUSES, type AppEnv, type FeatureRequestRow, type ProjectRow, type WebhookRow } from "./types";
-import { clip, isValidWebhookUrl, now, randomId, randomToken, sha256b64url, safeEqual } from "./util";
+import {
+  STATUSES,
+  type AppEnv,
+  type FeatureRequestRow,
+  type ProjectRow,
+  type WebhookRow,
+} from "./types";
+import {
+  clip,
+  isValidWebhookUrl,
+  now,
+  randomId,
+  randomToken,
+  sha256b64url,
+  safeEqual,
+} from "./util";
 import { deliver, fanOut, serializeRequest } from "./webhooks";
 
 const app = new Hono<AppEnv>();
@@ -23,7 +37,10 @@ app.onError((err, c) => {
 const originOf = (url: string) => new URL(url).origin;
 
 async function getProject(db: D1Database, id: string) {
-  return db.prepare("SELECT * FROM projects WHERE id = ?").bind(id).first<ProjectRow>();
+  return db
+    .prepare("SELECT * FROM projects WHERE id = ?")
+    .bind(id)
+    .first<ProjectRow>();
 }
 
 async function loadRequest(db: D1Database, id: string) {
@@ -33,7 +50,12 @@ async function loadRequest(db: D1Database, id: string) {
        LEFT JOIN projects p ON p.id = r.project_id WHERE r.id = ?`,
     )
     .bind(id)
-    .first<FeatureRequestRow & { project_name: string | null; project_description: string | null }>();
+    .first<
+      FeatureRequestRow & {
+        project_name: string | null;
+        project_description: string | null;
+      }
+    >();
 }
 
 // ===========================================================================
@@ -60,23 +82,41 @@ widget.get("/projects/:id", async (c) => {
 
 /** Exchange a completed sign-in hand-off for a bearer token (PKCE style). */
 widget.post("/auth/redeem", async (c) => {
-  const body = await c.req.json<{ handoff?: string; verifier?: string }>().catch(() => ({}) as never);
-  if (!body.handoff || !body.verifier) return c.json({ error: "bad_request" }, 400);
+  const body = await c.req
+    .json<{ handoff?: string; verifier?: string }>()
+    .catch(() => ({}) as never);
+  if (!body.handoff || !body.verifier)
+    return c.json({ error: "bad_request" }, 400);
   const row = await c.env.DB.prepare("SELECT * FROM auth_handoffs WHERE id = ?")
     .bind(body.handoff)
-    .first<{ id: string; challenge: string; origin: string; token: string | null; created_at: number }>();
+    .first<{
+      id: string;
+      challenge: string;
+      origin: string;
+      token: string | null;
+      created_at: number;
+    }>();
   if (!row) return c.json({ status: "pending" }, 202);
   if (row.created_at < now() - HANDOFF_TTL_MS) {
-    await c.env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?").bind(row.id).run();
+    await c.env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?")
+      .bind(row.id)
+      .run();
     return c.json({ error: "expired" }, 410);
   }
   const reqOrigin = c.req.header("origin") ?? "";
-  if (!safeEqual(await sha256b64url(body.verifier), row.challenge) || reqOrigin !== row.origin) {
+  if (
+    !safeEqual(await sha256b64url(body.verifier), row.challenge) ||
+    reqOrigin !== row.origin
+  ) {
     return c.json({ error: "forbidden" }, 403);
   }
   if (!row.token) return c.json({ status: "pending" }, 202);
-  await c.env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?").bind(row.id).run();
-  const email = await c.env.DB.prepare("SELECT email FROM widget_tokens WHERE token_hash = ?")
+  await c.env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?")
+    .bind(row.id)
+    .run();
+  const email = await c.env.DB.prepare(
+    "SELECT email FROM widget_tokens WHERE token_hash = ?",
+  )
     .bind(await sha256b64url(row.token))
     .first<string>("email");
   return c.json({ status: "ok", token: row.token, email });
@@ -141,12 +181,19 @@ app.route("/api/widget", widget);
 // ===========================================================================
 app.get("/auth/widget", async (c) => {
   const user = await getAccessUser(c.req.raw, c.env);
-  if (!user) return c.html(errorPage("You are not signed in with Cloudflare Access."), 401);
+  if (!user)
+    return c.html(
+      errorPage("You are not signed in with Cloudflare Access."),
+      401,
+    );
   const handoff = c.req.query("h") ?? "";
   const challenge = c.req.query("c") ?? "";
   const origin = c.req.query("o") ?? "";
   const projectId = c.req.query("p") ?? "";
-  if (!/^[A-Za-z0-9_-]{16,128}$/.test(handoff) || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
+  if (
+    !/^[A-Za-z0-9_-]{16,128}$/.test(handoff) ||
+    !/^[A-Za-z0-9_-]{43}$/.test(challenge)
+  ) {
     return c.html(errorPage("This sign-in link is invalid."), 400);
   }
   let parsedOrigin: string;
@@ -156,19 +203,36 @@ app.get("/auth/widget", async (c) => {
     return c.html(errorPage("This sign-in link has an invalid origin."), 400);
   }
   const project = projectId ? await getProject(c.env.DB, projectId) : null;
-  return c.html(approvePage({ email: user.email, origin: parsedOrigin, handoff, challenge, projectName: project?.name ?? null }));
+  return c.html(
+    approvePage({
+      email: user.email,
+      origin: parsedOrigin,
+      handoff,
+      challenge,
+      projectName: project?.name ?? null,
+    }),
+  );
 });
 
 app.post("/auth/widget", async (c) => {
   const user = await getAccessUser(c.req.raw, c.env);
-  if (!user) return c.html(errorPage("You are not signed in with Cloudflare Access."), 401);
+  if (!user)
+    return c.html(
+      errorPage("You are not signed in with Cloudflare Access."),
+      401,
+    );
   // CSRF: only accept form posts from our own pages.
-  if (c.req.header("origin") !== originOf(c.req.url)) return c.html(errorPage("Cross-site request blocked."), 403);
+  if (c.req.header("origin") !== originOf(c.req.url))
+    return c.html(errorPage("Cross-site request blocked."), 403);
   const form = await c.req.parseBody();
   const handoff = String(form.h ?? "");
   const challenge = String(form.c ?? "");
   const origin = String(form.o ?? "");
-  if (!/^[A-Za-z0-9_-]{16,128}$/.test(handoff) || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !origin) {
+  if (
+    !/^[A-Za-z0-9_-]{16,128}$/.test(handoff) ||
+    !/^[A-Za-z0-9_-]{43}$/.test(challenge) ||
+    !origin
+  ) {
     return c.html(errorPage("This sign-in link is invalid."), 400);
   }
   const token = await issueWidgetToken(c.env, user.email);
@@ -180,7 +244,9 @@ app.post("/auth/widget", async (c) => {
     .run();
   // Opportunistic cleanup of stale hand-offs.
   c.executionCtx.waitUntil(
-    c.env.DB.prepare("DELETE FROM auth_handoffs WHERE created_at < ?").bind(now() - HANDOFF_TTL_MS).run(),
+    c.env.DB.prepare("DELETE FROM auth_handoffs WHERE created_at < ?")
+      .bind(now() - HANDOFF_TTL_MS)
+      .run(),
   );
   return c.html(donePage({ origin, handoff, email: user.email }));
 });
@@ -207,7 +273,9 @@ api.get("/projects", async (c) => {
 });
 
 api.post("/projects", async (c) => {
-  const b = await c.req.json<{ name?: string; description?: string }>().catch(() => ({}) as never);
+  const b = await c.req
+    .json<{ name?: string; description?: string }>()
+    .catch(() => ({}) as never);
   const name = clip(b.name, 100).trim();
   if (!name) return c.json({ error: "name_required" }, 400);
   const row: ProjectRow = {
@@ -226,13 +294,20 @@ api.post("/projects", async (c) => {
 });
 
 api.patch("/projects/:id", async (c) => {
-  const b = await c.req.json<{ name?: string; description?: string }>().catch(() => ({}) as never);
+  const b = await c.req
+    .json<{ name?: string; description?: string }>()
+    .catch(() => ({}) as never);
   const p = await getProject(c.env.DB, c.req.param("id"));
   if (!p) return c.json({ error: "not_found" }, 404);
   const name = b.name !== undefined ? clip(b.name, 100).trim() : p.name;
   if (!name) return c.json({ error: "name_required" }, 400);
-  const description = b.description !== undefined ? clip(b.description, 1000) : p.description;
-  await c.env.DB.prepare("UPDATE projects SET name = ?, description = ? WHERE id = ?").bind(name, description, p.id).run();
+  const description =
+    b.description !== undefined ? clip(b.description, 1000) : p.description;
+  await c.env.DB.prepare(
+    "UPDATE projects SET name = ?, description = ? WHERE id = ?",
+  )
+    .bind(name, description, p.id)
+    .run();
   return c.json({ ...p, name, description });
 });
 
@@ -243,8 +318,12 @@ api.delete("/projects/:id", async (c) => {
     c.env.DB.prepare(
       "DELETE FROM webhook_deliveries WHERE request_id IN (SELECT id FROM feature_requests WHERE project_id = ?)",
     ).bind(id),
-    c.env.DB.prepare("DELETE FROM feature_requests WHERE project_id = ?").bind(id),
-    c.env.DB.prepare("DELETE FROM webhook_deliveries WHERE webhook_id IN (SELECT id FROM webhooks WHERE project_id = ?)").bind(id),
+    c.env.DB.prepare("DELETE FROM feature_requests WHERE project_id = ?").bind(
+      id,
+    ),
+    c.env.DB.prepare(
+      "DELETE FROM webhook_deliveries WHERE webhook_id IN (SELECT id FROM webhooks WHERE project_id = ?)",
+    ).bind(id),
     c.env.DB.prepare("DELETE FROM webhooks WHERE project_id = ?").bind(id),
     c.env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(id),
   ]);
@@ -273,7 +352,9 @@ api.get("/requests", async (c) => {
   }
   const q = c.req.query("q")?.trim();
   if (q) {
-    where.push("(r.title LIKE ? OR r.description LIKE ? OR r.reporter_email LIKE ?)");
+    where.push(
+      "(r.title LIKE ? OR r.description LIKE ? OR r.reporter_email LIKE ?)",
+    );
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
     params.push(like, like, like);
   }
@@ -287,13 +368,21 @@ api.get("/requests", async (c) => {
     LEFT JOIN projects p ON p.id = r.project_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY r.created_at DESC LIMIT ?`;
-  const { results } = await c.env.DB.prepare(sql.replace(/LIKE \?/g, "LIKE ? ESCAPE '\\'"))
+  const { results } = await c.env.DB.prepare(
+    sql.replace(/LIKE \?/g, "LIKE ? ESCAPE '\\'"),
+  )
     .bind(...params, limit + 1)
     .all<FeatureRequestRow & { project_name: string | null }>();
   const origin = originOf(c.req.url);
   const page = results.slice(0, limit);
   return c.json({
-    items: page.map((r) => serializeRequest(r, { id: r.project_id, name: r.project_name ?? "" }, origin)),
+    items: page.map((r) =>
+      serializeRequest(
+        r,
+        { id: r.project_id, name: r.project_name ?? "" },
+        origin,
+      ),
+    ),
     next: results.length > limit ? page[page.length - 1].created_at : null,
   });
 });
@@ -309,34 +398,60 @@ api.get("/requests/:id", async (c) => {
     .bind(r.id)
     .all();
   return c.json({
-    ...serializeRequest(r, { id: r.project_id, name: r.project_name ?? "", description: r.project_description }, originOf(c.req.url)),
+    ...serializeRequest(
+      r,
+      {
+        id: r.project_id,
+        name: r.project_name ?? "",
+        description: r.project_description,
+      },
+      originOf(c.req.url),
+    ),
     deliveries,
   });
 });
 
 api.patch("/requests/:id", async (c) => {
-  const b = await c.req.json<{ status?: string; title?: string; description?: string }>().catch(() => ({}) as never);
+  const b = await c.req
+    .json<{ status?: string; title?: string; description?: string }>()
+    .catch(() => ({}) as never);
   const r = await loadRequest(c.env.DB, c.req.param("id"));
   if (!r) return c.json({ error: "not_found" }, 404);
   const status = b.status ?? r.status;
-  if (!(STATUSES as readonly string[]).includes(status)) return c.json({ error: "invalid_status" }, 400);
-  const title = b.title !== undefined ? clip(b.title, 200).trim() || r.title : r.title;
-  const description = b.description !== undefined ? clip(b.description, 10_000) : r.description;
+  if (!(STATUSES as readonly string[]).includes(status))
+    return c.json({ error: "invalid_status" }, 400);
+  const title =
+    b.title !== undefined ? clip(b.title, 200).trim() || r.title : r.title;
+  const description =
+    b.description !== undefined ? clip(b.description, 10_000) : r.description;
   await c.env.DB.prepare(
     "UPDATE feature_requests SET status = ?, title = ?, description = ?, updated_at = ? WHERE id = ?",
   )
     .bind(status, title, description, now(), r.id)
     .run();
   const updated = (await loadRequest(c.env.DB, r.id))!;
-  return c.json(serializeRequest(updated, { id: updated.project_id, name: updated.project_name ?? "", description: updated.project_description }, originOf(c.req.url)));
+  return c.json(
+    serializeRequest(
+      updated,
+      {
+        id: updated.project_id,
+        name: updated.project_name ?? "",
+        description: updated.project_description,
+      },
+      originOf(c.req.url),
+    ),
+  );
 });
 
 api.delete("/requests/:id", async (c) => {
   const r = await loadRequest(c.env.DB, c.req.param("id"));
   if (!r) return c.json({ error: "not_found" }, 404);
-  if (r.reporter_email !== c.get("user").email) return c.json({ error: "only_reporter_can_delete" }, 403);
+  if (r.reporter_email !== c.get("user").email)
+    return c.json({ error: "only_reporter_can_delete" }, 403);
   await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM webhook_deliveries WHERE request_id = ?").bind(r.id),
+    c.env.DB.prepare(
+      "DELETE FROM webhook_deliveries WHERE request_id = ?",
+    ).bind(r.id),
     c.env.DB.prepare("DELETE FROM feature_requests WHERE id = ?").bind(r.id),
   ]);
   return c.json({ ok: true });
@@ -346,7 +461,15 @@ api.delete("/requests/:id", async (c) => {
 api.post("/requests/:id/redeliver", async (c) => {
   const r = await loadRequest(c.env.DB, c.req.param("id"));
   if (!r) return c.json({ error: "not_found" }, 404);
-  const serialized = serializeRequest(r, { id: r.project_id, name: r.project_name ?? "", description: r.project_description }, originOf(c.req.url));
+  const serialized = serializeRequest(
+    r,
+    {
+      id: r.project_id,
+      name: r.project_name ?? "",
+      description: r.project_description,
+    },
+    originOf(c.req.url),
+  );
   c.executionCtx.waitUntil(fanOut(c.env, serialized));
   return c.json({ ok: true });
 });
@@ -369,11 +492,15 @@ api.get("/webhooks", async (c) => {
 });
 
 api.post("/webhooks", async (c) => {
-  const b = await c.req.json<{ name?: string; url?: string; project_id?: string | null }>().catch(() => ({}) as never);
+  const b = await c.req
+    .json<{ name?: string; url?: string; project_id?: string | null }>()
+    .catch(() => ({}) as never);
   const url = clip(b.url, 2000).trim();
-  if (!isValidWebhookUrl(url, allowHttp(c.env))) return c.json({ error: "invalid_url" }, 400);
+  if (!isValidWebhookUrl(url, allowHttp(c.env)))
+    return c.json({ error: "invalid_url" }, 400);
   const projectId = b.project_id || null;
-  if (projectId && !(await getProject(c.env.DB, projectId))) return c.json({ error: "project_not_found" }, 400);
+  if (projectId && !(await getProject(c.env.DB, projectId)))
+    return c.json({ error: "project_not_found" }, 400);
   const row: WebhookRow = {
     id: randomId("wh", 10),
     name: clip(b.name, 100).trim() || new URL(url).host,
@@ -388,31 +515,52 @@ api.post("/webhooks", async (c) => {
     `INSERT INTO webhooks (id, name, url, secret, project_id, enabled, created_by, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(row.id, row.name, row.url, row.secret, row.project_id, row.enabled, row.created_by, row.created_at)
+    .bind(
+      row.id,
+      row.name,
+      row.url,
+      row.secret,
+      row.project_id,
+      row.enabled,
+      row.created_by,
+      row.created_at,
+    )
     .run();
   return c.json(publicHook(row), 201);
 });
 
 api.patch("/webhooks/:id", async (c) => {
-  const h = await c.env.DB.prepare("SELECT * FROM webhooks WHERE id = ?").bind(c.req.param("id")).first<WebhookRow>();
+  const h = await c.env.DB.prepare("SELECT * FROM webhooks WHERE id = ?")
+    .bind(c.req.param("id"))
+    .first<WebhookRow>();
   if (!h) return c.json({ error: "not_found" }, 404);
   const b = await c.req
-    .json<{ name?: string; url?: string; project_id?: string | null; enabled?: boolean; rotate_secret?: boolean }>()
+    .json<{
+      name?: string;
+      url?: string;
+      project_id?: string | null;
+      enabled?: boolean;
+      rotate_secret?: boolean;
+    }>()
     .catch(() => ({}) as never);
   const next = { ...h };
   if (b.name !== undefined) next.name = clip(b.name, 100).trim() || h.name;
   if (b.url !== undefined) {
     const url = clip(b.url, 2000).trim();
-    if (!isValidWebhookUrl(url, allowHttp(c.env))) return c.json({ error: "invalid_url" }, 400);
+    if (!isValidWebhookUrl(url, allowHttp(c.env)))
+      return c.json({ error: "invalid_url" }, 400);
     next.url = url;
   }
   if (b.project_id !== undefined) {
     next.project_id = b.project_id || null;
-    if (next.project_id && !(await getProject(c.env.DB, next.project_id))) return c.json({ error: "project_not_found" }, 400);
+    if (next.project_id && !(await getProject(c.env.DB, next.project_id)))
+      return c.json({ error: "project_not_found" }, 400);
   }
   if (b.enabled !== undefined) next.enabled = b.enabled ? 1 : 0;
   if (b.rotate_secret) next.secret = `whsec_${randomToken(24)}`;
-  await c.env.DB.prepare("UPDATE webhooks SET name = ?, url = ?, project_id = ?, enabled = ?, secret = ? WHERE id = ?")
+  await c.env.DB.prepare(
+    "UPDATE webhooks SET name = ?, url = ?, project_id = ?, enabled = ?, secret = ? WHERE id = ?",
+  )
     .bind(next.name, next.url, next.project_id, next.enabled, next.secret, h.id)
     .run();
   return c.json(publicHook(next));
@@ -421,14 +569,18 @@ api.patch("/webhooks/:id", async (c) => {
 api.delete("/webhooks/:id", async (c) => {
   const id = c.req.param("id");
   await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM webhook_deliveries WHERE webhook_id = ?").bind(id),
+    c.env.DB.prepare(
+      "DELETE FROM webhook_deliveries WHERE webhook_id = ?",
+    ).bind(id),
     c.env.DB.prepare("DELETE FROM webhooks WHERE id = ?").bind(id),
   ]);
   return c.json({ ok: true });
 });
 
 api.post("/webhooks/:id/test", async (c) => {
-  const h = await c.env.DB.prepare("SELECT * FROM webhooks WHERE id = ?").bind(c.req.param("id")).first<WebhookRow>();
+  const h = await c.env.DB.prepare("SELECT * FROM webhooks WHERE id = ?")
+    .bind(c.req.param("id"))
+    .first<WebhookRow>();
   if (!h) return c.json({ error: "not_found" }, 404);
   const ok = await deliver(c.env, h, { event: "ping" });
   const last = await c.env.DB.prepare(

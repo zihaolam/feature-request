@@ -3,7 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CodeIcon, FolderKanbanIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,14 +31,21 @@ import { hrefOf } from "./route";
 export const embedSnippet = (projectId: string) =>
   `<script\n  src="${window.location.origin}/widget.js"\n  data-project-id="${projectId}"\n  defer\n></script>`;
 
-function EmbedDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
+function EmbedDialog({
+  project,
+  onClose,
+}: {
+  project: Project | null;
+  onClose: () => void;
+}) {
   return (
     <Dialog open={project !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Embed the widget in {project?.name}</DialogTitle>
           <DialogDescription>
-            Paste this into the <code>&lt;head&gt;</code> of the app. Feature requests from it go to this project.
+            Paste this into the <code>&lt;head&gt;</code> of the app. Feature
+            requests from it go to this project.
           </DialogDescription>
         </DialogHeader>
         {project && (
@@ -42,14 +55,24 @@ function EmbedDialog({ project, onClose }: { project: Project | null; onClose: (
               <p className="font-medium">Options</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                 <li>
-                  <code className="font-mono text-xs">data-position="right"</code> puts the toolbar bottom-right
-                  (default is bottom-center; <code className="font-mono text-xs">"left"</code> also works).
+                  <code className="font-mono text-xs">
+                    data-position="right"
+                  </code>{" "}
+                  puts the toolbar bottom-right (default is bottom-center;{" "}
+                  <code className="font-mono text-xs">"left"</code> also works).
                 </li>
                 <li>
-                  Control it from code with <code className="font-mono text-xs">window.FeatureRequest.select()</code>,{" "}
-                  <code className="font-mono text-xs">.open()</code>, <code className="font-mono text-xs">.hide()</code>.
+                  Control it from code with{" "}
+                  <code className="font-mono text-xs">
+                    window.FeatureRequest.select()
+                  </code>
+                  , <code className="font-mono text-xs">.open()</code>,{" "}
+                  <code className="font-mono text-xs">.hide()</code>.
                 </li>
-                <li>Only load it for internal users (e.g. staging, or behind your own feature flag).</li>
+                <li>
+                  Only load it for internal users (e.g. staging, or behind your
+                  own feature flag).
+                </li>
               </ul>
             </div>
             <p className="font-medium">React / Next.js</p>
@@ -63,18 +86,30 @@ function EmbedDialog({ project, onClose }: { project: Project | null; onClose: (
   );
 }
 
-function ProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function ProjectDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const create = useMutation({
-    mutationFn: () => api<Project>("/projects", { method: "POST", json: { name, description } }),
+    mutationFn: () =>
+      api<Project>("/projects", {
+        method: "POST",
+        json: { name, description },
+      }),
     onSuccess: (p) => {
       void qc.invalidateQueries({ queryKey: ["projects"] });
       onOpenChange(false);
       setName("");
       setDescription("");
-      window.dispatchEvent(new CustomEvent("feature-request:show-embed", { detail: p }));
+      window.dispatchEvent(
+        new CustomEvent("feature-request:show-embed", { detail: p }),
+      );
     },
   });
   return (
@@ -90,12 +125,19 @@ function ProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           <DialogHeader>
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>
-              A project is one app that embeds the widget. You'll get a project id to paste into its script tag.
+              A project is one app that embeds the widget. You'll get a project
+              id to paste into its script tag.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="p-name">Name</Label>
-            <Input id="p-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Claims portal" autoFocus />
+            <Input
+              id="p-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Claims portal"
+              autoFocus
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="p-desc">Description</Label>
@@ -106,9 +148,17 @@ function ProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               placeholder="Optional. Passed along to webhooks, so your agent knows which repo this is."
             />
           </div>
-          {create.isError && <p className="text-sm text-destructive">Could not create the project.</p>}
+          {create.isError && (
+            <p className="text-sm text-destructive">
+              Could not create the project.
+            </p>
+          )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={!name.trim() || create.isPending}>
@@ -150,7 +200,8 @@ export default function ProjectsView() {
   useEffect(() => {
     const onShow = (e: Event) => setEmbed((e as CustomEvent<Project>).detail);
     window.addEventListener("feature-request:show-embed", onShow);
-    return () => window.removeEventListener("feature-request:show-embed", onShow);
+    return () =>
+      window.removeEventListener("feature-request:show-embed", onShow);
   }, []);
 
   if (projects.isPending) return <Loading />;
@@ -163,7 +214,8 @@ export default function ProjectsView() {
           <FolderKanbanIcon className="size-8 text-muted-foreground" />
           <p className="font-medium">No projects yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Create a project for each app you want feedback on, then paste its script tag into that app.
+            Create a project for each app you want feedback on, then paste its
+            script tag into that app.
           </p>
           <Button size="sm" onClick={() => setCreating(true)}>
             <PlusIcon /> New project
@@ -184,7 +236,9 @@ export default function ProjectsView() {
               <CardDescription className="flex flex-col gap-1">
                 {p.description && <span>{p.description}</span>}
                 <span className="flex items-center gap-2">
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">{p.id}</code>
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                    {p.id}
+                  </code>
                   <CopyButton text={p.id} />
                   <span className="text-xs">
                     created by {p.created_by} · {timeAgo(p.created_at)}
@@ -200,7 +254,11 @@ export default function ProjectsView() {
                   size="icon-sm"
                   aria-label="Delete project"
                   onClick={() => {
-                    if (confirm(`Delete "${p.name}" and its ${p.request_count} request(s)? This cannot be undone.`))
+                    if (
+                      confirm(
+                        `Delete "${p.name}" and its ${p.request_count} request(s)? This cannot be undone.`,
+                      )
+                    )
                       remove.mutate(p.id);
                   }}
                 >

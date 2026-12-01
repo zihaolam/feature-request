@@ -2,7 +2,13 @@ import { useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export default function CopyButton({ text, label }: { text: string; label?: string }) {
+export default function CopyButton({
+  text,
+  label,
+}: {
+  text: string;
+  label?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -25,7 +31,9 @@ export default function CopyButton({ text, label }: { text: string; label?: stri
 export function CodeBlock({ code }: { code: string }) {
   return (
     <div className="relative">
-      <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 pr-12 font-mono text-xs leading-relaxed">{code}</pre>
+      <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 pr-12 font-mono text-xs leading-relaxed">
+        {code}
+      </pre>
       <div className="absolute top-2 right-2">
         <CopyButton text={code} />
       </div>

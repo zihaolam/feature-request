@@ -26,7 +26,11 @@ export function serializeRequest(
     title: row.title,
     description: row.description,
     status: row.status,
-    project: { id: project.id, name: project.name, description: project.description ?? null },
+    project: {
+      id: project.id,
+      name: project.name,
+      description: project.description ?? null,
+    },
     reporter: { email: row.reporter_email },
     page: { url: row.page_url, title: row.page_title },
     element: parseJson(row.element),
@@ -49,9 +53,17 @@ export interface WebhookEvent {
  * Sign and POST an event to one webhook, with a couple of quick retries.
  * Signature: X-FR-Signature: sha256=<hex HMAC_SHA256(secret, `${timestamp}.${rawBody}`)>
  */
-export async function deliver(env: Env, hook: WebhookRow, payload: WebhookEvent): Promise<boolean> {
+export async function deliver(
+  env: Env,
+  hook: WebhookRow,
+  payload: WebhookEvent,
+): Promise<boolean> {
   const deliveryId = randomId("whd", 16);
-  const body = JSON.stringify({ id: deliveryId, ...payload, sent_at: new Date().toISOString() });
+  const body = JSON.stringify({
+    id: deliveryId,
+    ...payload,
+    sent_at: new Date().toISOString(),
+  });
 
   for (let attempt = 1; attempt <= ATTEMPT_DELAYS_MS.length; attempt++) {
     const delay = ATTEMPT_DELAYS_MS[attempt - 1];
@@ -104,12 +116,22 @@ export async function deliver(env: Env, hook: WebhookRow, payload: WebhookEvent)
       .run();
     if (ok) return true;
     // Don't hammer endpoints that explicitly reject the request.
-    if (status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
+    if (
+      status !== null &&
+      status >= 400 &&
+      status < 500 &&
+      status !== 408 &&
+      status !== 429
+    )
+      return false;
   }
   return false;
 }
 
-export async function webhooksForProject(env: Env, projectId: string): Promise<WebhookRow[]> {
+export async function webhooksForProject(
+  env: Env,
+  projectId: string,
+): Promise<WebhookRow[]> {
   const { results } = await env.DB.prepare(
     "SELECT * FROM webhooks WHERE enabled = 1 AND (project_id IS NULL OR project_id = ?)",
   )
@@ -118,11 +140,18 @@ export async function webhooksForProject(env: Env, projectId: string): Promise<W
   return results;
 }
 
-export async function fanOut(env: Env, request: SerializedRequest): Promise<void> {
+export async function fanOut(
+  env: Env,
+  request: SerializedRequest,
+): Promise<void> {
   const hooks = await webhooksForProject(env, request.project.id);
   await Promise.allSettled(
     hooks.map((h) =>
-      deliver(env, h, { event: "feature_request.created", feature_request: request, project: request.project }),
+      deliver(env, h, {
+        event: "feature_request.created",
+        feature_request: request,
+        project: request.project,
+      }),
     ),
   );
 }

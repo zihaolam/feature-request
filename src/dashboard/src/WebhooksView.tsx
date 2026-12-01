@@ -14,8 +14,19 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -26,9 +37,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { api, ApiError, deliveriesQuery, projectsQuery, webhooksQuery, type Webhook } from "./api";
+import {
+  api,
+  ApiError,
+  deliveriesQuery,
+  projectsQuery,
+  webhooksQuery,
+  type Webhook,
+} from "./api";
 import CopyButton, { CodeBlock } from "./CopyButton";
 import { timeAgo } from "./format";
 import LoadError from "./LoadError";
@@ -84,10 +108,12 @@ function WebhookDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{webhook ? "Edit webhook" : "New webhook"}</DialogTitle>
+            <DialogTitle>
+              {webhook ? "Edit webhook" : "New webhook"}
+            </DialogTitle>
             <DialogDescription>
-              Every new feature request is POSTed to this URL as signed JSON — point it at the routine that triages the
-              request and opens a PR.
+              Every new feature request is POSTed to this URL as signed JSON —
+              point it at the routine that triages the request and opens a PR.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
@@ -102,7 +128,12 @@ function WebhookDialog({
           </div>
           <div className="grid gap-2">
             <Label htmlFor="w-name">Name</Label>
-            <Input id="w-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Triage agent" />
+            <Input
+              id="w-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Triage agent"
+            />
           </div>
           <div className="grid gap-2">
             <Label>Send requests from</Label>
@@ -122,7 +153,11 @@ function WebhookDialog({
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={!url.trim() || save.isPending}>
@@ -151,7 +186,8 @@ function Deliveries({ id }: { id: string }) {
   const q = useQuery({ ...deliveriesQuery(id), refetchInterval: 10_000 });
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError error={q.error} />;
-  if (q.data.length === 0) return <p className="text-sm text-muted-foreground">No deliveries yet.</p>;
+  if (q.data.length === 0)
+    return <p className="text-sm text-muted-foreground">No deliveries yet.</p>;
   return (
     <ul className="divide-y rounded-md border text-sm">
       {q.data.map((d) => (
@@ -167,7 +203,10 @@ function Deliveries({ id }: { id: string }) {
             </Badge>
             <span className="min-w-0 truncate">
               {d.request_id ? (
-                <a className="underline-offset-4 hover:underline" href={`#/request?id=${d.request_id}`}>
+                <a
+                  className="underline-offset-4 hover:underline"
+                  href={`#/request?id=${d.request_id}`}
+                >
                   {d.request_title ?? d.request_id}
                 </a>
               ) : (
@@ -175,11 +214,14 @@ function Deliveries({ id }: { id: string }) {
               )}
             </span>
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-              {d.status_code ?? "—"} · {d.duration_ms ?? 0}ms · try {d.attempt} · {timeAgo(d.created_at)}
+              {d.status_code ?? "—"} · {d.duration_ms ?? 0}ms · try {d.attempt}{" "}
+              · {timeAgo(d.created_at)}
             </span>
           </div>
           {(d.error || (!d.ok && d.response_body)) && (
-            <pre className="truncate pl-6 font-mono text-xs text-muted-foreground">{d.error ?? d.response_body}</pre>
+            <pre className="truncate pl-6 font-mono text-xs text-muted-foreground">
+              {d.error ?? d.response_body}
+            </pre>
           )}
         </li>
       ))}
@@ -196,24 +238,39 @@ function WebhookCard({ hook }: { hook: Webhook }) {
     void qc.invalidateQueries({ queryKey: ["deliveries", hook.id] });
   };
   const patch = useMutation({
-    mutationFn: (json: Record<string, unknown>) => api(`/webhooks/${hook.id}`, { method: "PATCH", json }),
+    mutationFn: (json: Record<string, unknown>) =>
+      api(`/webhooks/${hook.id}`, { method: "PATCH", json }),
     onSuccess: invalidate,
   });
   const test = useMutation({
-    mutationFn: () => api<{ ok: boolean; last: { status_code: number | null; error: string | null } | null }>(
-      `/webhooks/${hook.id}/test`,
-      { method: "POST" },
-    ),
+    mutationFn: () =>
+      api<{
+        ok: boolean;
+        last: { status_code: number | null; error: string | null } | null;
+      }>(`/webhooks/${hook.id}/test`, { method: "POST" }),
     onSettled: invalidate,
   });
-  const remove = useMutation({ mutationFn: () => api(`/webhooks/${hook.id}`, { method: "DELETE" }), onSuccess: invalidate });
+  const remove = useMutation({
+    mutationFn: () => api(`/webhooks/${hook.id}`, { method: "DELETE" }),
+    onSuccess: invalidate,
+  });
 
   return (
     <Card className="gap-4">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {hook.last_ok === 1 && <span className="size-2 rounded-full bg-emerald-500" title="Last delivery succeeded" />}
-          {hook.last_ok === 0 && <span className="size-2 rounded-full bg-destructive" title="Last delivery failed" />}
+          {hook.last_ok === 1 && (
+            <span
+              className="size-2 rounded-full bg-emerald-500"
+              title="Last delivery succeeded"
+            />
+          )}
+          {hook.last_ok === 0 && (
+            <span
+              className="size-2 rounded-full bg-destructive"
+              title="Last delivery failed"
+            />
+          )}
           {hook.name}
           <Badge variant="secondary" className="font-normal">
             {hook.project_name ?? "All projects"}
@@ -224,7 +281,9 @@ function WebhookCard({ hook }: { hook: Webhook }) {
             </Badge>
           )}
         </CardTitle>
-        <CardDescription className="font-mono text-xs break-all">{hook.url}</CardDescription>
+        <CardDescription className="font-mono text-xs break-all">
+          {hook.url}
+        </CardDescription>
         <CardAction className="flex items-center gap-2">
           <Switch
             checked={hook.enabled}
@@ -235,12 +294,19 @@ function WebhookCard({ hook }: { hook: Webhook }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label className="text-xs text-muted-foreground">Signing secret</Label>
+          <Label className="text-xs text-muted-foreground">
+            Signing secret
+          </Label>
           <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/50 px-2 py-1.5 font-mono text-xs">
               {showSecret ? hook.secret : "whsec_" + "•".repeat(24)}
             </code>
-            <Button variant="outline" size="icon-sm" onClick={() => setShowSecret((s) => !s)} aria-label="Reveal secret">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => setShowSecret((s) => !s)}
+              aria-label="Reveal secret"
+            >
               {showSecret ? <EyeOffIcon /> : <EyeIcon />}
             </Button>
             <CopyButton text={hook.secret} />
@@ -250,7 +316,11 @@ function WebhookCard({ hook }: { hook: Webhook }) {
               aria-label="Rotate secret"
               title="Rotate secret"
               onClick={() => {
-                if (confirm("Rotate the signing secret? The receiver must be updated with the new one.")) {
+                if (
+                  confirm(
+                    "Rotate the signing secret? The receiver must be updated with the new one.",
+                  )
+                ) {
                   patch.mutate({ rotate_secret: true });
                 }
               }}
@@ -260,7 +330,12 @@ function WebhookCard({ hook }: { hook: Webhook }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={test.isPending}
+            onClick={() => test.mutate()}
+          >
             <SendIcon /> {test.isPending ? "Sending…" : "Send test ping"}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
@@ -271,20 +346,25 @@ function WebhookCard({ hook }: { hook: Webhook }) {
             size="sm"
             className="text-destructive"
             onClick={() => {
-              if (confirm(`Delete the webhook "${hook.name}"?`)) remove.mutate();
+              if (confirm(`Delete the webhook "${hook.name}"?`))
+                remove.mutate();
             }}
           >
             <Trash2Icon /> Delete
           </Button>
           {test.data && (
-            <span className={`text-sm ${test.data.ok ? "text-emerald-600" : "text-destructive"}`}>
+            <span
+              className={`text-sm ${test.data.ok ? "text-emerald-600" : "text-destructive"}`}
+            >
               {test.data.ok
                 ? `Delivered (${test.data.last?.status_code})`
                 : `Failed: ${test.data.last?.error ?? `HTTP ${test.data.last?.status_code}`}`}
             </span>
           )}
           {hook.last_delivery_at && (
-            <span className="ml-auto text-xs text-muted-foreground">Last delivery {timeAgo(hook.last_delivery_at)}</span>
+            <span className="ml-auto text-xs text-muted-foreground">
+              Last delivery {timeAgo(hook.last_delivery_at)}
+            </span>
           )}
         </div>
         <Collapsible>
@@ -297,7 +377,13 @@ function WebhookCard({ hook }: { hook: Webhook }) {
           </CollapsibleContent>
         </Collapsible>
       </CardContent>
-      {editing && <WebhookDialog open={editing} onOpenChange={setEditing} webhook={hook} />}
+      {editing && (
+        <WebhookDialog
+          open={editing}
+          onOpenChange={setEditing}
+          webhook={hook}
+        />
+      )}
     </Card>
   );
 }
@@ -343,8 +429,8 @@ export default function WebhooksView() {
           <WebhookIcon className="size-8 text-muted-foreground" />
           <p className="font-medium">No webhooks yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Add a webhook to send every new feature request to an agent that triages it, makes the change and opens a
-            pull request.
+            Add a webhook to send every new feature request to an agent that
+            triages it, makes the change and opens a pull request.
           </p>
           <Button size="sm" onClick={() => setCreating(true)}>
             <PlusIcon /> New webhook
@@ -357,12 +443,14 @@ export default function WebhooksView() {
         <CardHeader>
           <CardTitle className="text-base">Payload</CardTitle>
           <CardDescription>
-            <code className="font-mono text-xs">POST</code> with <code className="font-mono text-xs">application/json</code>.
+            <code className="font-mono text-xs">POST</code> with{" "}
+            <code className="font-mono text-xs">application/json</code>.
             Headers: <code className="font-mono text-xs">X-FR-Event</code>,{" "}
             <code className="font-mono text-xs">X-FR-Delivery</code>,{" "}
             <code className="font-mono text-xs">X-FR-Timestamp</code>,{" "}
-            <code className="font-mono text-xs">X-FR-Signature</code>. A non-2xx answer is retried twice (after 2s and
-            8s); a 4xx other than 408/429 is not retried.
+            <code className="font-mono text-xs">X-FR-Signature</code>. A non-2xx
+            answer is retried twice (after 2s and 8s); a 4xx other than 408/429
+            is not retried.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

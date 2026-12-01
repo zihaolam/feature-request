@@ -3,8 +3,21 @@ import { useQuery } from "@tanstack/react-query";
 import { InboxIcon, SearchIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { projectsQuery, requestsQuery, STATUSES, STATUS_LABELS } from "./api";
 import { hostPath, timeAgo } from "./format";
 import LoadError from "./LoadError";
@@ -14,7 +27,13 @@ import StatusBadge, { StatusDot } from "./StatusBadge";
 
 const ANY = "__any";
 
-export default function RequestsView({ scope, query }: { scope: "mine" | "all"; query: URLSearchParams }) {
+export default function RequestsView({
+  scope,
+  query,
+}: {
+  scope: "mine" | "all";
+  query: URLSearchParams;
+}) {
   const project = query.get("project");
   const status = query.get("status");
   const q = query.get("q") ?? "";
@@ -43,11 +62,18 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={scope === "all" ? "Search title, description, reporter…" : "Search title or description…"}
+            placeholder={
+              scope === "all"
+                ? "Search title, description, reporter…"
+                : "Search title or description…"
+            }
             className="bg-background pl-8"
           />
         </div>
-        <Select value={project ?? ANY} onValueChange={(v) => set({ project: v === ANY ? null : v })}>
+        <Select
+          value={project ?? ANY}
+          onValueChange={(v) => set({ project: v === ANY ? null : v })}
+        >
           <SelectTrigger className="w-44 bg-background">
             <SelectValue placeholder="All projects" />
           </SelectTrigger>
@@ -60,7 +86,10 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
             ))}
           </SelectContent>
         </Select>
-        <Select value={status ?? ANY} onValueChange={(v) => set({ status: v === ANY ? null : v })}>
+        <Select
+          value={status ?? ANY}
+          onValueChange={(v) => set({ status: v === ANY ? null : v })}
+        >
           <SelectTrigger className="w-40 bg-background">
             <SelectValue placeholder="Any status" />
           </SelectTrigger>
@@ -83,7 +112,11 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
       ) : requests.data.items.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-12 text-center">
           <InboxIcon className="size-8 text-muted-foreground" />
-          <p className="font-medium">{filtered ? "No requests match these filters" : "No feature requests yet"}</p>
+          <p className="font-medium">
+            {filtered
+              ? "No requests match these filters"
+              : "No feature requests yet"}
+          </p>
           <p className="max-w-sm text-sm text-muted-foreground">
             {filtered
               ? "Try clearing a filter."
@@ -100,7 +133,11 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
                 <TableHead className="w-16 pl-4">#</TableHead>
                 <TableHead>Request</TableHead>
                 <TableHead className="hidden md:table-cell">Project</TableHead>
-                {scope === "all" && <TableHead className="hidden lg:table-cell">Reporter</TableHead>}
+                {scope === "all" && (
+                  <TableHead className="hidden lg:table-cell">
+                    Reporter
+                  </TableHead>
+                )}
                 <TableHead>Status</TableHead>
                 <TableHead className="pr-4 text-right">Created</TableHead>
               </TableRow>
@@ -110,15 +147,25 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
                 <TableRow
                   key={r.id}
                   className="cursor-pointer"
-                  onClick={() => (window.location.hash = hrefOf("request", { id: r.id, back: scope }))}
+                  onClick={() =>
+                    (window.location.hash = hrefOf("request", {
+                      id: r.id,
+                      back: scope,
+                    }))
+                  }
                 >
-                  <TableCell className="pl-4 text-muted-foreground tabular-nums">{r.number}</TableCell>
+                  <TableCell className="pl-4 text-muted-foreground tabular-nums">
+                    {r.number}
+                  </TableCell>
                   <TableCell className="max-w-0 w-full">
                     <div className="truncate font-medium">{r.title}</div>
                     <div className="truncate text-xs text-muted-foreground">
                       {r.element ? (
                         <span className="font-mono">
-                          {r.element.componentStack[0]?.name ? `${r.element.componentStack[0].name} · ` : ""}&lt;
+                          {r.element.componentStack[0]?.name
+                            ? `${r.element.componentStack[0].name} · `
+                            : ""}
+                          &lt;
                           {r.element.tag}&gt;
                         </span>
                       ) : (
@@ -127,9 +174,13 @@ export default function RequestsView({ scope, query }: { scope: "mine" | "all"; 
                       {r.page.url && <> · {hostPath(r.page.url)}</>}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">{r.project.name}</TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {r.project.name}
+                  </TableCell>
                   {scope === "all" && (
-                    <TableCell className="hidden text-muted-foreground lg:table-cell">{r.reporter.email}</TableCell>
+                    <TableCell className="hidden text-muted-foreground lg:table-cell">
+                      {r.reporter.email}
+                    </TableCell>
                   )}
                   <TableCell>
                     <StatusBadge status={r.status} />

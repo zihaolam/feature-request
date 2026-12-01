@@ -1,0 +1,68 @@
+# Feature requests
+
+A [react-grab](https://github.com/aidenybai/react-grab)-style feature request widget, plus a dashboard to read the requests and send them to webhooks. It all runs on one Cloudflare Worker with D1, behind Cloudflare Access.
+
+- **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
+- **Dashboard** (`src/dashboard`): *My requests*, *All requests* (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
+- **Worker** (`src/worker`): a Hono API on D1. It checks the Cloudflare Access JWT and sends signed webhooks.
+
+## Embedding
+
+```html
+<script src="https://feedback.example.com/widget.js" data-project-id="prj_xxxxxxxxxx" defer></script>
+```
+
+| Attribute         | Default             | Meaning                                  |
+| ----------------- | ------------------- | ---------------------------------------- |
+| `data-project-id` | required            | Project id from the dashboard's Projects page |
+| `data-position`   | `center`            | `center`, `right` or `left` (toolbar position) |
+| `data-api`        | the script's origin | Base URL of the Worker                   |
+
+You can also control it from code: `window.FeatureRequest.select() / open() / close() / hide() / show() / signIn() / signOut()`. Press `Esc` to cancel and `⌘/Ctrl+Enter` to submit.
+
+## How sign-in works
+
+The widget runs on another origin, and browsers block third-party cookies, so it cannot use the Access cookie directly. Instead:
+
+1. When the user clicks **Sign in to submit**, the widget makes a random `handoff` id and a PKCE `verifier`. It opens `/auth/widget?h=…&c=sha256(verifier)&o=<origin>` in a **new tab**.
+2. Cloudflare Access signs the user in on that tab. The page then asks them to allow the site (it shows the origin and project). Approving stores a fresh token against the handoff.
+3. The tab posts a message back to the opener and closes. The original tab also checks every 2 seconds, and again on focus or when the tab becomes visible. Either way it calls `POST /api/widget/auth/redeem` with the verifier. This only works from the same origin that started the sign-in.
+4. The token (30 days) is saved in the host page's `localStorage`. After that, the widget sends it as `Authorization: Bearer` on its API calls. The draft request stays in place while the user signs in.
+
+## Webhooks
+
+Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, and a `dashboard_url`.
+
+Headers: `X-FR-Event` (`feature_request.created` or `ping`), `X-FR-Delivery`, `X-FR-Timestamp`, and `X-FR-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>")`. A failed delivery is retried after 2 seconds and again after 8 seconds. Every attempt is logged, and you can **Redeliver** from the request page. `example/webhook-receiver.mjs` is a small receiver that checks the signature; your triage/PR agent goes where its comment says.
+
+## Deploy
+
+```bash
+npm install
+npx wrangler d1 create feature-request        # paste database_id into wrangler.jsonc
+npm run deploy                                 # build + remote migrations + deploy
+```
+
+Then in `wrangler.jsonc`:
+
+- Add a `routes` entry for your custom domain (e.g. `feedback.example.com`). `workers_dev` is off on purpose.
+- Set `ACCESS_TEAM_DOMAIN` (e.g. `lawdify.cloudflareaccess.com`) and `ACCESS_AUD`.
+
+### Cloudflare Access (Zero Trust → Access → Applications)
+
+1. **Self-hosted app** for `feedback.example.com` (the whole host) with your normal Allow policy. Copy its **Application Audience (AUD) tag** into `ACCESS_AUD`.
+2. **Self-hosted app** for `feedback.example.com/api/widget/` and `feedback.example.com/widget.js` with a **Bypass / Everyone** policy. These paths are called cross-origin from the embedding sites and use the widget's bearer token, not Access. `/auth/widget` must stay behind Access.
+
+The Worker checks the Access JWT itself on every dashboard and `/auth` route, so a route Access does not cover still cannot be used without signing in. If the variables are missing, it refuses every request (500).
+
+## Local development
+
+```bash
+cp .dev.vars.example .dev.vars                 # DEV_USER_EMAIL=you@example.com (skips Access locally)
+npm run db:migrate:local
+npm run dev                                    # builds, then wrangler dev on :8787
+```
+
+Open http://localhost:8787 for the dashboard. Create a project, put its id into `example/index.html`, and serve that file from another port (e.g. `python3 -m http.server 5173 -d example`) to try the widget across origins. In dev mode, plain `http://` webhook URLs are allowed so `example/webhook-receiver.mjs` works. To work on the dashboard with hot reload, run `npm run dev:dashboard` on :3300; it forwards requests to wrangler.
+
+`npm run typecheck` checks the worker, the widget and the dashboard.

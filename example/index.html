@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Demo host app</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 16px; color: #111; }
+    nav { display: flex; gap: 8px; margin-bottom: 24px; }
+    button { padding: 8px 14px; border-radius: 8px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
+    .card { border: 1px solid #eee; border-radius: 12px; padding: 16px; margin-top: 16px; }
+  </style>
+  <!-- Replace PROJECT_ID with an id from the dashboard's Projects page. -->
+  <script src="http://localhost:8787/widget.js" data-project-id="PROJECT_ID" defer></script>
+</head>
+<body>
+  <nav><button id="export">Export claims</button><button data-testid="filter">Filter</button></nav>
+  <h1>Claims</h1>
+  <div class="card"><h3>Claim #1042</h3><p>Whiplash · Submitted 3 days ago</p></div>
+</body>
+</html>

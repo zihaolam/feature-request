@@ -2,7 +2,7 @@
 
 A [react-grab](https://github.com/aidenybai/react-grab)-style feature request widget, plus a dashboard to read the requests and send them to webhooks. It all runs on one Cloudflare Worker with D1 and R2, behind Cloudflare Access.
 
-- **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. Or click the crop icon and drag over a part of the page to attach a screenshot. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
+- **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. Or click the crop icon and drag over a part of the page to attach a screenshot (up to 5). The request records the element's selector, HTML, text, React component stack, page URL and viewport.
 - **Dashboard** (`src/dashboard`): _My requests_, _All requests_ (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
 - **Worker** (`src/worker`): Hono on D1. The dashboard's API is a tRPC router (`router.ts`), so the dashboard gets its types from the server; the widget's few routes are plain HTTP. It checks the Cloudflare Access JWT and sends signed webhooks.
 
@@ -39,11 +39,11 @@ The widget draws the picture itself (`src/widget/capture.ts`), so the browser as
 
 The files are in a private R2 bucket. A link looks like `/assets/img_….jpg?token=<expiry>.<signature>` and works for 30 days; the Worker checks the token before it reads the file. Anyone who has a link can open it until then, so treat links as secrets. The key that signs them is in D1 (`asset_signing_key`): delete its row to stop every link that exists. Deleting a request or a project deletes its screenshots.
 
-`/assets` is in the Access Bypass app below, so that a webhook's receiver can open `screenshot_url`. The token is the only check there.
+`/assets` is in the Access Bypass app below, so that a webhook's receiver can open `screenshot_urls`. The token is the only check there.
 
 ## Webhooks
 
-Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, a `screenshot_url` (or null), and a `dashboard_url`.
+Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, its `screenshot_urls`, and a `dashboard_url`.
 
 **Custom headers.** Add any header to a webhook, and mark it as secret to encrypt it. The API and the dashboard never return a secret's value. If you move a webhook to another host, you must type its secrets again, so nobody can send a stored secret to their own server.
 

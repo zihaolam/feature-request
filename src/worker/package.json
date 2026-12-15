@@ -17,6 +17,7 @@
   "exports": {
     "./router": "./router.ts",
     "./types": "./types.ts",
-    "./element": "./element.ts"
+    "./element": "./element.ts",
+    "./limits": "./limits.ts"
   }
 }

@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { getProject, loadRequest } from "./db";
 import { buildHeaders, keepsSecret } from "./headers";
-import { screenshotLinker } from "./screenshots";
+import { deleteScreenshots, parseKeys, screenshotLinker } from "./screenshots";
 import { encryptSecret, rotateKey, signingContext } from "./secrets";
 import { isValidTemplate } from "./template";
 import {
@@ -97,10 +97,10 @@ const projects = t.router({
   delete: authed.input(byId).mutation(async ({ ctx, input: { id } }) => {
     const { DB } = ctx.env;
     const { results: shots } = await DB.prepare(
-      "SELECT screenshot_key AS key FROM feature_requests WHERE project_id = ? AND screenshot_key IS NOT NULL",
+      "SELECT screenshot_keys AS keys FROM feature_requests WHERE project_id = ? AND screenshot_keys != '[]'",
     )
       .bind(id)
-      .all<{ key: string }>();
+      .all<{ keys: string }>();
     // D1 enforces foreign keys, but be explicit so the delete works regardless.
     await DB.batch([
       DB.prepare(
@@ -113,11 +113,10 @@ const projects = t.router({
       DB.prepare("DELETE FROM webhooks WHERE project_id = ?").bind(id),
       DB.prepare("DELETE FROM projects WHERE id = ?").bind(id),
     ]);
-    // R2 deletes at most 1000 objects in one call.
-    for (let i = 0; i < shots.length; i += 1000)
-      await ctx.env.SCREENSHOTS.delete(
-        shots.slice(i, i + 1000).map((s) => s.key),
-      );
+    await deleteScreenshots(
+      ctx.env,
+      shots.flatMap((s) => parseKeys(s.keys)),
+    );
   }),
 });
 
@@ -135,7 +134,7 @@ const serializeLoaded = async (r: LoadedRequest, { env, origin }: Context) =>
     origin,
     await (
       await screenshotLinker(env, origin)
-    )(r.screenshot_key),
+    )(r.screenshot_keys),
   );
 
 const requests = t.router({
@@ -194,7 +193,7 @@ const requests = t.router({
               r,
               { id: r.project_id, name: r.project_name ?? "" },
               ctx.origin,
-              await link(r.screenshot_key),
+              await link(r.screenshot_keys),
             ),
           ),
         ),
@@ -248,7 +247,7 @@ const requests = t.router({
       ),
       DB.prepare("DELETE FROM feature_requests WHERE id = ?").bind(r.id),
     ]);
-    if (r.screenshot_key) await ctx.env.SCREENSHOTS.delete(r.screenshot_key);
+    await deleteScreenshots(ctx.env, parseKeys(r.screenshot_keys));
   }),
 
   /** Re-send a request to every matching webhook (e.g. after fixing the receiver). */

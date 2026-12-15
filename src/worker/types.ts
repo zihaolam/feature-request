@@ -49,7 +49,8 @@ export interface FeatureRequestRow {
   page_title: string;
   element: string | null;
   context: string | null;
-  screenshot_key: string | null;
+  /** JSON of string[]: keys in R2. */
+  screenshot_keys: string;
   created_at: number;
   updated_at: number;
 }

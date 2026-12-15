@@ -93,10 +93,14 @@ kbd { font-family: inherit; font-size: 11px; color: var(--dim); margin-left: 6px
 .composer.away { display: none; }
 .c-crop { margin: 8px 12px 0; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 6px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.06); }
 .c-crop:hover { color: var(--text); background: rgba(255,255,255,.1); }
-.c-taking { margin: 8px 12px 0; }
-.c-shot { position: relative; margin: 8px 12px 0; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--border); }
-.c-shot img { display: block; width: 100%; max-height: 180px; object-fit: contain; }
-.c-shot .icon-btn { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.65); color: #fff; }
+.c-shots { margin: 8px 12px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.c-shots.one { grid-template-columns: 1fr; }
+.c-shot { position: relative; height: 72px; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--border); }
+.one .c-shot { height: auto; min-height: 72px; }
+.c-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.one .c-shot img { height: auto; max-height: 180px; object-fit: contain; }
+.c-taking { display: grid; place-items: center; }
+.c-shot .icon-btn { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.65); color: #fff; }
 .composer {
   position: fixed; z-index: 2147483647; width: 360px; max-width: calc(100vw - 24px); border-radius: 14px;
   background: var(--panel); pointer-events: auto; overflow: hidden;

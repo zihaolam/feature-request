@@ -49,11 +49,23 @@ export interface FeatureRequestRow {
   updated_at: number;
 }
 
+export interface WebhookHeader {
+  name: string;
+  /** Encrypted when `secret` is true. */
+  value: string;
+  secret: boolean;
+}
+
 export interface WebhookRow {
   id: string;
   name: string;
   url: string;
+  /** The signing secret, encrypted. */
   secret: string;
+  /** JSON of WebhookHeader[]. */
+  headers: string;
+  /** NULL: send the whole event as JSON. */
+  body_template: string | null;
   project_id: string | null;
   enabled: number;
   created_by: string;

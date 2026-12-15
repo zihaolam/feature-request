@@ -8,12 +8,15 @@ import {
   requireWidgetToken,
   revokeWidgetToken,
 } from "./auth";
+import { buildHeaders, HeaderError, keepsSecret } from "./headers";
 import { approvePage, donePage, errorPage } from "./pages";
+import { encryptSecret, rotateKey, signingContext } from "./secrets";
 import {
   STATUSES,
   type AppEnv,
   type FeatureRequestRow,
   type ProjectRow,
+  type WebhookHeader,
   type WebhookRow,
 } from "./types";
 import {
@@ -25,12 +28,14 @@ import {
   sha256b64url,
   safeEqual,
 } from "./util";
+import { isValidTemplate } from "./template";
 import { deliver, fanOut, serializeRequest } from "./webhooks";
 
 const app = new Hono<AppEnv>();
 
 app.onError((err, c) => {
-  console.error(err);
+  if (!(err instanceof HeaderError)) console.error(err);
+  if (err instanceof HeaderError) return c.json({ error: err.code }, 400);
   return c.json({ error: "internal_error" }, 500);
 });
 
@@ -477,8 +482,26 @@ api.post("/requests/:id/redeliver", async (c) => {
 // ---- Webhooks -------------------------------------------------------------
 const allowHttp = (env: AppEnv["Bindings"]) => Boolean(env.DEV_USER_EMAIL);
 
+const newSigningSecret = () => `whsec_${randomToken(24)}`;
+/** Undefined when it is not valid. */
+function parseTemplate(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw !== "string" || raw.length > 20_000) return undefined;
+  return isValidTemplate(raw) ? raw : undefined;
+}
+const parseHeaders = (h: WebhookRow) =>
+  JSON.parse(h.headers) as WebhookHeader[];
+
+/** What the browser gets: no signing secret, and no value of a secret header. */
 function publicHook(h: WebhookRow & { project_name?: string | null }) {
-  return { ...h, enabled: Boolean(h.enabled) };
+  const { secret: _, ...rest } = h;
+  return {
+    ...rest,
+    enabled: Boolean(h.enabled),
+    headers: parseHeaders(h).map((x) =>
+      x.secret ? { name: x.name, secret: true } : x,
+    ),
+  };
 }
 
 api.get("/webhooks", async (c) => {
@@ -491,42 +514,62 @@ api.get("/webhooks", async (c) => {
   return c.json(results.map(publicHook));
 });
 
+interface WebhookInput {
+  name?: string;
+  url?: string;
+  /** JSON with placeholders. Null or empty: the whole event. */
+  body_template?: string | null;
+  headers?: unknown;
+  project_id?: string | null;
+  enabled?: boolean;
+  rotate_secret?: boolean;
+}
+
 api.post("/webhooks", async (c) => {
-  const b = await c.req
-    .json<{ name?: string; url?: string; project_id?: string | null }>()
-    .catch(() => ({}) as never);
+  const b = await c.req.json<WebhookInput>().catch(() => ({}) as never);
+  const user = c.get("user").email;
+  const template = parseTemplate(b.body_template);
+  if (template === undefined) return c.json({ error: "invalid_template" }, 400);
   const url = clip(b.url, 2000).trim();
   if (!isValidWebhookUrl(url, allowHttp(c.env)))
     return c.json({ error: "invalid_url" }, 400);
   const projectId = b.project_id || null;
   if (projectId && !(await getProject(c.env.DB, projectId)))
     return c.json({ error: "project_not_found" }, 400);
+  const id = randomId("wh", 10);
+  const signingSecret = newSigningSecret();
+  const headers = await buildHeaders(c.env, user, id, b.headers ?? [], []);
   const row: WebhookRow = {
-    id: randomId("wh", 10),
+    id,
     name: clip(b.name, 100).trim() || new URL(url).host,
     url,
-    secret: `whsec_${randomToken(24)}`,
+    secret: await encryptSecret(c.env, user, signingSecret, signingContext(id)),
+    headers: JSON.stringify(headers),
+    body_template: template,
     project_id: projectId,
     enabled: 1,
-    created_by: c.get("user").email,
+    created_by: user,
     created_at: now(),
   };
   await c.env.DB.prepare(
-    `INSERT INTO webhooks (id, name, url, secret, project_id, enabled, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO webhooks (id, name, url, secret, headers, body_template, project_id, enabled, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       row.id,
       row.name,
       row.url,
       row.secret,
+      row.headers,
+      row.body_template,
       row.project_id,
       row.enabled,
       row.created_by,
       row.created_at,
     )
     .run();
-  return c.json(publicHook(row), 201);
+  // The signing secret leaves the Worker only here and when it is rotated.
+  return c.json({ ...publicHook(row), signing_secret: signingSecret }, 201);
 });
 
 api.patch("/webhooks/:id", async (c) => {
@@ -534,36 +577,73 @@ api.patch("/webhooks/:id", async (c) => {
     .bind(c.req.param("id"))
     .first<WebhookRow>();
   if (!h) return c.json({ error: "not_found" }, 404);
-  const b = await c.req
-    .json<{
-      name?: string;
-      url?: string;
-      project_id?: string | null;
-      enabled?: boolean;
-      rotate_secret?: boolean;
-    }>()
-    .catch(() => ({}) as never);
+  const b = await c.req.json<WebhookInput>().catch(() => ({}) as never);
+  const user = c.get("user").email;
   const next = { ...h };
   if (b.name !== undefined) next.name = clip(b.name, 100).trim() || h.name;
+  if (b.body_template !== undefined) {
+    const template = parseTemplate(b.body_template);
+    if (template === undefined)
+      return c.json({ error: "invalid_template" }, 400);
+    next.body_template = template;
+  }
   if (b.url !== undefined) {
     const url = clip(b.url, 2000).trim();
     if (!isValidWebhookUrl(url, allowHttp(c.env)))
       return c.json({ error: "invalid_url" }, 400);
     next.url = url;
   }
+  if (b.headers !== undefined)
+    next.headers = JSON.stringify(
+      await buildHeaders(c.env, user, h.id, b.headers, parseHeaders(h)),
+    );
+  // Or a person could point the webhook at their own server to read a stored secret.
+  if (
+    new URL(next.url).origin !== new URL(h.url).origin &&
+    keepsSecret(parseHeaders(next), parseHeaders(h))
+  )
+    return c.json({ error: "secrets_need_reentry" }, 400);
   if (b.project_id !== undefined) {
     next.project_id = b.project_id || null;
     if (next.project_id && !(await getProject(c.env.DB, next.project_id)))
       return c.json({ error: "project_not_found" }, 400);
   }
   if (b.enabled !== undefined) next.enabled = b.enabled ? 1 : 0;
-  if (b.rotate_secret) next.secret = `whsec_${randomToken(24)}`;
-  await c.env.DB.prepare(
-    "UPDATE webhooks SET name = ?, url = ?, project_id = ?, enabled = ?, secret = ? WHERE id = ?",
+  let signingSecret: string | undefined;
+  if (b.rotate_secret) {
+    signingSecret = newSigningSecret();
+    next.secret = await encryptSecret(
+      c.env,
+      user,
+      signingSecret,
+      signingContext(h.id),
+    );
+  }
+  // The url, secret and headers must still be the ones read above: another edit could have
+  // changed the address, or a key rotation the ciphertext.
+  const { meta } = await c.env.DB.prepare(
+    `UPDATE webhooks SET name = ?, url = ?, project_id = ?, enabled = ?, secret = ?, headers = ?, body_template = ?
+     WHERE id = ? AND url = ? AND secret = ? AND headers = ?`,
   )
-    .bind(next.name, next.url, next.project_id, next.enabled, next.secret, h.id)
+    .bind(
+      next.name,
+      next.url,
+      next.project_id,
+      next.enabled,
+      next.secret,
+      next.headers,
+      next.body_template,
+      h.id,
+      h.url,
+      h.secret,
+      h.headers,
+    )
     .run();
-  return c.json(publicHook(next));
+  if (!meta.changes) return c.json({ error: "conflict" }, 409);
+  return c.json({
+    ...publicHook(next),
+    ...(signingSecret ? { signing_secret: signingSecret } : {}),
+  });
 });
 
 api.delete("/webhooks/:id", async (c) => {
@@ -600,6 +680,19 @@ api.get("/webhooks/:id/deliveries", async (c) => {
     .bind(c.req.param("id"))
     .all();
   return c.json(results);
+});
+
+// ---- The key that encrypts the webhooks' secrets --------------------------
+api.get("/encryption-key", async (c) => {
+  const row = await c.env.DB.prepare(
+    "SELECT id, created_by, created_at FROM encryption_keys ORDER BY created_at DESC LIMIT 1",
+  ).first();
+  return c.json({ key: row });
+});
+
+api.post("/encryption-key/rotate", async (c) => {
+  await rotateKey(c.env, c.get("user").email);
+  return c.json({ ok: true });
 });
 
 app.route("/api", api);

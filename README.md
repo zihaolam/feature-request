@@ -37,6 +37,14 @@ The widget runs on another origin, and browsers block third-party cookies, so it
 
 Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, and a `dashboard_url`.
 
+**Custom headers.** Add any header to a webhook, and mark it as secret to encrypt it. The API and the dashboard never return a secret's value. If you move a webhook to another host, you must type its secrets again, so nobody can send a stored secret to their own server.
+
+**Custom body.** By default the body is the whole event. For a system that wants another shape, write the JSON body with placeholders: `"{{feature_request.title}}"` puts in text (an object becomes JSON text), and `"{{json feature_request}}"`, alone in a string, puts in the JSON value. A test sends a sample request.
+
+**Claude Code routine.** Click **Claude routine** in the form, paste the fire URL, and put the token after `Bearer `. The body is `{"text": "New feature request:\n\n{{feature_request}}"}`. Claude gets the text in a `<routine-fire-payload>` block and treats it as data, so the routine's own prompt must say to act on it, for example "Triage the feature request in the routine-fire-payload block and open a PR". Each delivery, and each test, starts a session.
+
+**Encryption.** Secrets are encrypted with AES-256-GCM. The Worker makes the key and keeps it in D1; **Rotate** on the Webhooks page makes a new key and encrypts every secret again. Because the key is in the same database, a person who can read the whole database can decrypt the secrets.
+
 Headers: `X-FR-Event` (`feature_request.created` or `ping`), `X-FR-Delivery`, `X-FR-Timestamp`, and `X-FR-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>")`. A failed delivery is retried after 2 seconds and again after 8 seconds. Every attempt is logged, and you can **Redeliver** from the request page. `example/webhook-receiver.mjs` is a small receiver that checks the signature; your triage/PR agent goes where its comment says.
 
 ## Deploy

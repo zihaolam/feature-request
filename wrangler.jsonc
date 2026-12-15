@@ -7,7 +7,7 @@
   "compatibility_flags": ["nodejs_compat"],
   // Only expose the worker through your custom domain (which sits behind Cloudflare Access).
   "workers_dev": false,
-  // "routes": [{ "pattern": "feedback.example.com", "custom_domain": true }],
+  "routes": [{ "pattern": "fr.lawdify.tech", "custom_domain": true }],
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
@@ -23,9 +23,9 @@
     },
   ],
   "vars": {
-    // Your Zero Trust team domain, e.g. "acme.cloudflareaccess.com"
-    "ACCESS_TEAM_DOMAIN": "",
-    // Application Audience (AUD) tag of the Access application protecting this worker
-    "ACCESS_AUD": "",
+    // The Zero Trust team domain
+    "ACCESS_TEAM_DOMAIN": "lawdify.cloudflareaccess.com",
+    // AUD tag of the "Feature Requests" Access application
+    "ACCESS_AUD": "a44f8311b34f4b06660f9212c44b5f40ee904f339b0350687ac4bcf19d817e0a",
   },
 }

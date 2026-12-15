@@ -37,9 +37,9 @@ The widget runs on another origin, and browsers block third-party cookies, so it
 
 The widget draws the picture itself (`src/widget/capture.ts`), so the browser asks for no permission. It copies the page with its styles, images and fonts, and draws the part that the user selected. Iframes, and images from other sites that do not allow it (CORS), show as a grey box. The content of web components (shadow DOM) does not show.
 
-The files are in a private R2 bucket. A link looks like `/assets/img_….jpg?token=<expiry>.<signature>` and works for 30 days; the Worker checks the token before it reads the file. Anyone who has a link and can reach the Worker can open it until then, so treat links as secrets. The key that signs them is in D1 (`asset_signing_key`): delete its row to stop every link that exists. Deleting a request or a project deletes its screenshots.
+The files are in a private R2 bucket. A link looks like `/assets/img_….jpg?token=<expiry>.<signature>` and works for 30 days; the Worker checks the token before it reads the file. Anyone who has a link can open it until then, so treat links as secrets. The key that signs them is in D1 (`asset_signing_key`): delete its row to stop every link that exists. Deleting a request or a project deletes its screenshots.
 
-`/assets` is behind Cloudflare Access like the rest of the site, so only a signed-in person can open a link. For a webhook's receiver to open `screenshot_url`, add `/assets` to the Bypass app below. The token is then the only check.
+`/assets` is in the Access Bypass app below, so that a webhook's receiver can open `screenshot_url`. The token is the only check there.
 
 ## Webhooks
 
@@ -72,7 +72,7 @@ Then in `wrangler.jsonc`:
 ### Cloudflare Access (Zero Trust → Access → Applications)
 
 1. **Self-hosted app** for `feedback.example.com` (the whole host) with your normal Allow policy. Copy its **Application Audience (AUD) tag** into `ACCESS_AUD`.
-2. **Self-hosted app** for `feedback.example.com/api/widget/` and `feedback.example.com/widget.js` with a **Bypass / Everyone** policy. These paths are called cross-origin from the embedding sites and use the widget's bearer token, not Access. `/auth/widget` must stay behind Access.
+2. **Self-hosted app** for `feedback.example.com/api/widget/`, `feedback.example.com/widget.js` and `feedback.example.com/assets` with a **Bypass / Everyone** policy. The first two are called cross-origin from the embedding sites and use the widget's bearer token, not Access. `/assets` serves screenshots and checks the token in the link. `/auth/widget` must stay behind Access.
 
 The Worker checks the Access JWT itself on every dashboard and `/auth` route, so a route Access does not cover still cannot be used without signing in. If the variables are missing, it refuses every request (500).
 

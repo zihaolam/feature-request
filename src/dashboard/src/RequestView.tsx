@@ -92,19 +92,23 @@ export default function RequestView({ id }: { id: string }) {
           </CardContent>
         </Card>
 
-        {r.screenshot_url && (
+        {r.screenshot_urls.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Screenshot</CardTitle>
+              <CardTitle className="text-base">
+                {r.screenshot_urls.length === 1 ? "Screenshot" : "Screenshots"}
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <a href={r.screenshot_url} target="_blank" rel="noreferrer">
-                <img
-                  src={r.screenshot_url}
-                  alt="The part of the page that the reporter selected"
-                  className="max-h-[32rem] max-w-full rounded-md border"
-                />
-              </a>
+            <CardContent className="flex flex-col items-start gap-4">
+              {r.screenshot_urls.map((url, i) => (
+                <a key={i} href={url} target="_blank" rel="noreferrer">
+                  <img
+                    src={url}
+                    alt={`Part ${i + 1} of the page that the reporter selected`}
+                    className="max-h-[32rem] max-w-full rounded-md border"
+                  />
+                </a>
+              ))}
             </CardContent>
           </Card>
         )}

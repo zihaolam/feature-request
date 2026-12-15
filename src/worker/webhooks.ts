@@ -32,7 +32,7 @@ export function serializeRequest(
   row: FeatureRequestRow,
   project: Pick<ProjectRow, "id" | "name"> & { description?: string | null },
   origin: string,
-  screenshotUrl: string | null,
+  screenshotUrls: string[],
 ) {
   return {
     id: row.id,
@@ -49,8 +49,8 @@ export function serializeRequest(
     page: { url: row.page_url, title: row.page_title },
     element: parseStored(elementSchema, row.element),
     context: parseStored(contextSchema, row.context),
-    /** Works for 30 days. */
-    screenshot_url: screenshotUrl,
+    /** They work for 30 days. */
+    screenshot_urls: screenshotUrls,
     dashboard_url: `${origin}/#/request?id=${row.id}`,
     created_at: new Date(row.created_at).toISOString(),
     updated_at: new Date(row.updated_at).toISOString(),
@@ -80,7 +80,7 @@ function sampleRequest(): SerializedRequest {
     page: { url: "https://example.com/", title: "Test page" },
     element: null,
     context: null,
-    screenshot_url: null,
+    screenshot_urls: [],
     dashboard_url: "https://example.com/",
     created_at: at,
     updated_at: at,

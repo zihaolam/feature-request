@@ -13,11 +13,18 @@ import type {
   ElementInfo,
   RequestContext,
 } from "@feature-request/worker/element";
+import { MAX_SCREENSHOTS } from "@feature-request/worker/limits";
 import { capture, type Area } from "./capture";
 import { collectElementInfo, labelFor } from "./element-info";
 import { css } from "./styles";
 
 type Position = "center" | "right" | "left";
+
+/** `blob` is null while the picture is being made. */
+interface Shot {
+  blob: Blob | null;
+  url: string;
+}
 
 interface Config {
   projectId: string;
@@ -106,8 +113,8 @@ class Widget {
   private target: Element | null = null; // element attached to the open composer
   private info: ElementInfo | null = null;
   private draft = { title: "", description: "" };
-  /** The picture of the open composer. `blob` is null while it is being made. */
-  private shot: { blob: Blob | null; url: string; area: Area } | null = null;
+  /** The pictures of the open composer. */
+  private shots: Shot[] = [];
   private submitting = false;
   private error: string | null = null;
 
@@ -371,6 +378,12 @@ class Widget {
    */
   startCropping() {
     if (this.cropper || this.submitting) return;
+    if (this.shots.length >= MAX_SCREENSHOTS) {
+      this.error = `A request can have ${MAX_SCREENSHOTS} screenshots. Remove one first.`;
+      this.refreshComposer();
+      this.positionComposer();
+      return;
+    }
     this.closeMenu();
     this.stopSelecting();
     this.show();
@@ -442,30 +455,42 @@ class Widget {
 
   private async takeShot(area: Area) {
     if (!this.composer) this.openComposer(null);
-    this.dropShot();
-    const shot: NonNullable<Widget["shot"]> = { blob: null, url: "", area };
-    this.shot = shot;
+    const shot: Shot = { blob: null, url: "" };
+    this.shots.push(shot);
     this.error = null;
     this.refreshComposer();
     this.positionComposer();
     try {
       const blob = await capture(area, this.host);
-      if (this.shot !== shot) return; // Closed or replaced in the meantime.
+      if (!this.shots.includes(shot)) return; // Closed in the meantime.
       shot.blob = blob;
       shot.url = URL.createObjectURL(blob);
     } catch (e) {
       console.warn("[feature-request] Screenshot failed", e);
-      if (this.shot !== shot) return;
-      this.shot = null;
+      if (!this.shots.includes(shot)) return;
+      this.dropShot(shot);
       this.error = "Couldn't take a screenshot of this page.";
     }
     this.refreshComposer();
     this.positionComposer();
   }
 
-  private dropShot() {
-    if (this.shot?.url) URL.revokeObjectURL(this.shot.url);
-    this.shot = null;
+  private dropShot(shot: Shot) {
+    if (shot.url) URL.revokeObjectURL(shot.url);
+    this.shots = this.shots.filter((s) => s !== shot);
+  }
+
+  private shotsHtml(): string {
+    const items = this.shots.map((s, i) =>
+      s.blob
+        ? `<div class="c-shot"><img src="${s.url}" alt="Screenshot ${i + 1}" /><button class="icon-btn c-unshot" data-i="${i}" aria-label="Remove screenshot ${i + 1}">${I.x}</button></div>`
+        : `<div class="c-shot c-taking" role="status" aria-label="Taking the screenshot"><span class="spinner"></span></div>`,
+    );
+    const add =
+      this.shots.length >= MAX_SCREENSHOTS
+        ? ""
+        : `<button class="c-crop">${I.crop}${items.length ? "Add another" : "Add a screenshot"}</button>`;
+    return `${items.length ? `<div class="c-shots ${items.length === 1 ? "one" : ""}">${items.join("")}</div>` : ""}${add}`;
   }
 
   private positionHighlight(el: Element, withChip: boolean) {
@@ -633,7 +658,7 @@ class Widget {
     this.composer = null;
     this.target = null;
     this.info = null;
-    this.dropShot();
+    for (const shot of this.shots) this.dropShot(shot);
     this.highlight?.remove();
     this.highlight = null;
     if (!keepDraft) this.draft = { title: "", description: "" };
@@ -660,23 +685,18 @@ class Widget {
       ? `<div class="c-target">${I.target}${comp ? `<span class="comp">${escapeText(comp)}</span>` : ""}<span>&lt;${escapeText(info.tag)}&gt;${
           info.text ? ` “${escapeText(info.text.slice(0, 40))}”` : ""
         }</span></div>`
-      : `<div class="c-target general"><span>${this.shot ? "Screenshot" : "General request"}${this.projectName ? ` · ${escapeText(this.projectName)}` : ""}</span></div>`;
+      : `<div class="c-target general"><span>${this.shots.length ? "Screenshot" : "General request"}${this.projectName ? ` · ${escapeText(this.projectName)}` : ""}</span></div>`;
     const signedIn = Boolean(this.token);
     const waiting = Boolean(this.pendingAuth);
     const mod = isMac ? "⌘" : "Ctrl";
-    const taking = Boolean(this.shot && !this.shot.blob);
-    const shot = !this.shot
-      ? `<button class="c-crop">${I.crop}Add a screenshot</button>`
-      : taking
-        ? `<div class="c-waiting c-taking"><span class="spinner"></span>Taking the screenshot…</div>`
-        : `<div class="c-shot"><img src="${this.shot.url}" alt="Screenshot" /><button class="icon-btn c-unshot" aria-label="Remove the screenshot">${I.x}</button></div>`;
+    const taking = this.shots.some((s) => !s.blob);
     c.innerHTML = `
       <div class="c-head">${target}<button class="icon-btn c-close" aria-label="Close">${I.x}</button></div>
       <div class="c-body">
         <input class="c-title" placeholder="What should we build?" maxlength="200" />
         <textarea class="c-desc" placeholder="Describe the feature, why it matters, and how it should work…" rows="4"></textarea>
       </div>
-      ${shot}
+      ${this.shotsHtml()}
       <div class="c-meta">${escapeText(location.host + location.pathname)}</div>
       ${this.error ? `<div class="c-error">${escapeText(this.error)}</div>` : ""}
       ${waiting ? `<div class="c-waiting"><span class="spinner"></span>Finish signing in in the new tab, then come back here.</div>` : ""}
@@ -719,16 +739,16 @@ class Widget {
       "click",
       () => this.startCropping(),
     );
-    (
-      c.querySelector(".c-unshot") as HTMLButtonElement | null
-    )?.addEventListener("click", () => {
-      if (this.submitting) return;
-      this.dropShot();
-      this.refreshComposer();
-      this.positionComposer();
-    });
-    const pic = c.querySelector<HTMLImageElement>(".c-shot img");
-    if (pic) pic.onload = () => this.positionComposer();
+    for (const b of c.querySelectorAll<HTMLButtonElement>(".c-unshot"))
+      b.onclick = () => {
+        if (this.submitting) return;
+        this.dropShot(this.shots[Number(b.dataset.i)]);
+        this.error = null;
+        this.refreshComposer();
+        this.positionComposer();
+      };
+    for (const pic of c.querySelectorAll<HTMLImageElement>(".c-shot img"))
+      pic.onload = () => this.positionComposer();
     (c.querySelector(".c-cancel") as HTMLButtonElement).onclick = () =>
       this.closeComposer();
     (
@@ -768,7 +788,7 @@ class Widget {
   }
 
   private async submit() {
-    if (this.submitting || (this.shot && !this.shot.blob)) return;
+    if (this.submitting || this.shots.some((s) => !s.blob)) return;
     if (!this.draft.title.trim()) {
       this.error = "Give your request a short title.";
       this.refreshComposer();
@@ -802,8 +822,8 @@ class Widget {
           } satisfies RequestContext,
         }),
       );
-      if (this.shot?.blob)
-        body.set("screenshot", this.shot.blob, "screenshot.jpg");
+      for (const { blob } of this.shots)
+        if (blob) body.append("screenshot", blob, "screenshot.jpg");
       const res = await fetch(`${this.cfg.api}/api/widget/requests`, {
         method: "POST",
         headers: { authorization: `Bearer ${this.token}` },
@@ -820,7 +840,7 @@ class Widget {
           body.error === "project_not_found"
             ? `Project "${this.cfg.projectId}" doesn't exist. Check data-project-id.`
             : body.error === "screenshot_too_large"
-              ? "The screenshot is too large. Select a smaller area."
+              ? "A screenshot is too large. Select a smaller area."
               : "Couldn't submit your request. Please try again.";
         return;
       }

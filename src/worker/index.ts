@@ -9,13 +9,15 @@ import {
   revokeWidgetToken,
 } from "./auth";
 import { getProject, loadRequest } from "./db";
+import { MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./limits";
 import { approvePage, donePage, errorPage } from "./pages";
 import { appRouter } from "./router";
 import {
-  MAX_SCREENSHOT_BYTES,
+  checkScreenshots,
+  deleteScreenshots,
   screenshotLinker,
   serveScreenshot,
-  storeScreenshot,
+  storeScreenshots,
 } from "./screenshots";
 import type { AppEnv } from "./types";
 import { clip, now, originOf, randomId, sha256b64url, safeEqual } from "./util";
@@ -99,24 +101,27 @@ widget.post("/auth/logout", async (c) => {
   return c.json({ ok: true });
 });
 
-/** JSON, or a form with that JSON in `request` and a JPEG in `screenshot`. */
+/** JSON, or a form with that JSON in `request` and a JPEG in each `screenshot`. */
 async function readRequest(req: Request) {
   if (!req.headers.get("content-type")?.startsWith("multipart/form-data"))
-    return { json: await req.text(), screenshot: null };
+    return { json: await req.text(), screenshots: [] };
   const form = await req.formData();
-  const file = form.get("screenshot");
   return {
     json: String(form.get("request") ?? ""),
-    // Text is not an image: storeScreenshot refuses it.
-    screenshot:
-      typeof file === "string" ? new Blob([file]) : (file as Blob | null),
+    // Text is not an image: checkScreenshots refuses it.
+    screenshots: form
+      .getAll("screenshot")
+      .map((f) => (typeof f === "string" ? new Blob([f]) : (f as Blob))),
   };
 }
 
 widget.post("/requests", requireWidgetToken, async (c) => {
   const user = c.get("user");
-  // The form around the image is small.
-  if (Number(c.req.header("content-length")) > MAX_SCREENSHOT_BYTES + 200_000)
+  // The form around the images is small.
+  if (
+    Number(c.req.header("content-length")) >
+    MAX_SCREENSHOTS * MAX_SCREENSHOT_BYTES + 200_000
+  )
     return c.json({ error: "screenshot_too_large" }, 413);
   const sent = await readRequest(c.req.raw).catch(() => null);
   let b: Record<string, unknown> | null = null;
@@ -134,21 +139,19 @@ widget.post("/requests", requireWidgetToken, async (c) => {
 
   const element = b.element ? clip(JSON.stringify(b.element), 60_000) : null;
   const context = b.context ? clip(JSON.stringify(b.context), 10_000) : null;
-  let screenshotKey: string | null = null;
-  if (sent?.screenshot) {
-    if (sent.screenshot.size > MAX_SCREENSHOT_BYTES)
-      return c.json({ error: "screenshot_too_large" }, 413);
-    screenshotKey = await storeScreenshot(
-      c.env,
-      await sent.screenshot.arrayBuffer(),
+  const images = sent?.screenshots ?? [];
+  const refused = await checkScreenshots(images);
+  if (refused)
+    return c.json(
+      { error: refused },
+      refused === "invalid_screenshot" ? 400 : 413,
     );
-    if (!screenshotKey) return c.json({ error: "invalid_screenshot" }, 400);
-  }
+  const keys = await storeScreenshots(c.env, images);
   const id = randomId("fr");
   const t = now();
   const insert = c.env.DB.prepare(
     `INSERT INTO feature_requests
-      (id, number, project_id, title, description, status, reporter_email, page_url, page_title, element, context, screenshot_key, created_at, updated_at)
+      (id, number, project_id, title, description, status, reporter_email, page_url, page_title, element, context, screenshot_keys, created_at, updated_at)
      SELECT ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?
      FROM feature_requests WHERE project_id = ?`,
   ).bind(
@@ -161,7 +164,7 @@ widget.post("/requests", requireWidgetToken, async (c) => {
     clip(b.pageTitle, 300),
     element,
     context,
-    screenshotKey,
+    JSON.stringify(keys),
     t,
     t,
     project.id,
@@ -169,7 +172,7 @@ widget.post("/requests", requireWidgetToken, async (c) => {
   try {
     await insert.run();
   } catch (e) {
-    if (screenshotKey) await c.env.SCREENSHOTS.delete(screenshotKey);
+    await deleteScreenshots(c.env, keys);
     throw e;
   }
 
@@ -180,7 +183,7 @@ widget.post("/requests", requireWidgetToken, async (c) => {
     row,
     project,
     origin,
-    await link(row.screenshot_key),
+    await link(row.screenshot_keys),
   );
   c.executionCtx.waitUntil(fanOut(c.env, serialized));
   return c.json(serialized, 201);

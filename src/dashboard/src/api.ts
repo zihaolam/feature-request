@@ -112,11 +112,21 @@ export interface Delivery {
   created_at: number;
 }
 
+export interface WebhookHeader {
+  name: string;
+  /** Absent for a secret: the server never sends it. */
+  value?: string;
+  secret: boolean;
+}
+
 export interface Webhook {
   id: string;
   name: string;
   url: string;
-  secret: string;
+  headers: WebhookHeader[];
+  body_template: string | null;
+  /** Only in the answer that makes or rotates it. */
+  signing_secret?: string;
   project_id: string | null;
   project_name?: string | null;
   enabled: boolean;
@@ -170,6 +180,15 @@ export const webhooksQuery = () =>
   queryOptions({
     queryKey: ["webhooks"],
     queryFn: () => api<Webhook[]>("/webhooks"),
+  });
+
+export const encryptionKeyQuery = () =>
+  queryOptions({
+    queryKey: ["encryption-key"],
+    queryFn: () =>
+      api<{ key: { created_by: string; created_at: number } | null }>(
+        "/encryption-key",
+      ),
   });
 
 export const deliveriesQuery = (id: string) =>

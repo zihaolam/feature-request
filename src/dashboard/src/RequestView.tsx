@@ -92,6 +92,23 @@ export default function RequestView({ id }: { id: string }) {
           </CardContent>
         </Card>
 
+        {r.screenshot_url && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Screenshot</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <a href={r.screenshot_url} target="_blank" rel="noreferrer">
+                <img
+                  src={r.screenshot_url}
+                  alt="The part of the page that the reporter selected"
+                  className="max-h-[32rem] max-w-full rounded-md border"
+                />
+              </a>
+            </CardContent>
+          </Card>
+        )}
+
         {el && (
           <Card>
             <CardHeader>

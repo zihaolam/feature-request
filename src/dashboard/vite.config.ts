@@ -19,11 +19,14 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8787",
       "/auth": "http://localhost:8787",
+      "/assets": "http://localhost:8787",
       "/widget.js": "http://localhost:8787",
     },
   },
   build: {
     outDir: fileURLToPath(new URL("../../dist/client", import.meta.url)),
     emptyOutDir: true,
+    // The Worker serves screenshots at /assets.
+    assetsDir: "static",
   },
 });

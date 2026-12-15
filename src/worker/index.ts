@@ -11,6 +11,12 @@ import {
 import { getProject, loadRequest } from "./db";
 import { approvePage, donePage, errorPage } from "./pages";
 import { appRouter } from "./router";
+import {
+  MAX_SCREENSHOT_BYTES,
+  screenshotLinker,
+  serveScreenshot,
+  storeScreenshot,
+} from "./screenshots";
 import type { AppEnv } from "./types";
 import { clip, now, originOf, randomId, sha256b64url, safeEqual } from "./util";
 import { fanOut, serializeRequest } from "./webhooks";
@@ -93,9 +99,32 @@ widget.post("/auth/logout", async (c) => {
   return c.json({ ok: true });
 });
 
+/** JSON, or a form with that JSON in `request` and a JPEG in `screenshot`. */
+async function readRequest(req: Request) {
+  if (!req.headers.get("content-type")?.startsWith("multipart/form-data"))
+    return { json: await req.text(), screenshot: null };
+  const form = await req.formData();
+  const file = form.get("screenshot");
+  return {
+    json: String(form.get("request") ?? ""),
+    // Text is not an image: storeScreenshot refuses it.
+    screenshot:
+      typeof file === "string" ? new Blob([file]) : (file as Blob | null),
+  };
+}
+
 widget.post("/requests", requireWidgetToken, async (c) => {
   const user = c.get("user");
-  const b = await c.req.json<Record<string, unknown>>().catch(() => null);
+  // The form around the image is small.
+  if (Number(c.req.header("content-length")) > MAX_SCREENSHOT_BYTES + 200_000)
+    return c.json({ error: "screenshot_too_large" }, 413);
+  const sent = await readRequest(c.req.raw).catch(() => null);
+  let b: Record<string, unknown> | null = null;
+  try {
+    b = JSON.parse(sent?.json ?? "");
+  } catch {
+    /* answered below */
+  }
   if (!b) return c.json({ error: "bad_request" }, 400);
   const projectId = clip(b.projectId, 64);
   const title = clip(b.title, 200).trim();
@@ -105,32 +134,54 @@ widget.post("/requests", requireWidgetToken, async (c) => {
 
   const element = b.element ? clip(JSON.stringify(b.element), 60_000) : null;
   const context = b.context ? clip(JSON.stringify(b.context), 10_000) : null;
+  let screenshotKey: string | null = null;
+  if (sent?.screenshot) {
+    if (sent.screenshot.size > MAX_SCREENSHOT_BYTES)
+      return c.json({ error: "screenshot_too_large" }, 413);
+    screenshotKey = await storeScreenshot(
+      c.env,
+      await sent.screenshot.arrayBuffer(),
+    );
+    if (!screenshotKey) return c.json({ error: "invalid_screenshot" }, 400);
+  }
   const id = randomId("fr");
   const t = now();
-  await c.env.DB.prepare(
+  const insert = c.env.DB.prepare(
     `INSERT INTO feature_requests
-      (id, number, project_id, title, description, status, reporter_email, page_url, page_title, element, context, created_at, updated_at)
-     SELECT ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?
+      (id, number, project_id, title, description, status, reporter_email, page_url, page_title, element, context, screenshot_key, created_at, updated_at)
+     SELECT ?, COALESCE(MAX(number), 0) + 1, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?
      FROM feature_requests WHERE project_id = ?`,
-  )
-    .bind(
-      id,
-      project.id,
-      title,
-      clip(b.description, 10_000),
-      user.email,
-      clip(b.pageUrl, 2000),
-      clip(b.pageTitle, 300),
-      element,
-      context,
-      t,
-      t,
-      project.id,
-    )
-    .run();
+  ).bind(
+    id,
+    project.id,
+    title,
+    clip(b.description, 10_000),
+    user.email,
+    clip(b.pageUrl, 2000),
+    clip(b.pageTitle, 300),
+    element,
+    context,
+    screenshotKey,
+    t,
+    t,
+    project.id,
+  );
+  try {
+    await insert.run();
+  } catch (e) {
+    if (screenshotKey) await c.env.SCREENSHOTS.delete(screenshotKey);
+    throw e;
+  }
 
   const row = (await loadRequest(c.env.DB, id))!;
-  const serialized = serializeRequest(row, project, originOf(c.req.url));
+  const origin = originOf(c.req.url);
+  const link = await screenshotLinker(c.env, origin);
+  const serialized = serializeRequest(
+    row,
+    project,
+    origin,
+    await link(row.screenshot_key),
+  );
   c.executionCtx.waitUntil(fanOut(c.env, serialized));
   return c.json(serialized, 201);
 });
@@ -233,6 +284,11 @@ app.all("/api/trpc/*", (c) =>
       if (error.code === "INTERNAL_SERVER_ERROR") console.error(path, error);
     },
   }),
+);
+
+// The token is the only check here: see screenshots.ts.
+app.get("/assets/:key", (c) =>
+  serveScreenshot(c.env, c.req.param("key"), c.req.query("token") ?? ""),
 );
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));

@@ -1,8 +1,10 @@
-import type { D1Database, Fetcher } from "@cloudflare/workers-types";
+import type { D1Database, Fetcher, R2Bucket } from "@cloudflare/workers-types";
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Private. Read it only through src/worker/screenshots.ts. */
+  SCREENSHOTS: R2Bucket;
   /** e.g. "acme.cloudflareaccess.com" */
   ACCESS_TEAM_DOMAIN?: string;
   /** Application Audience (AUD) tag of the Access application. */
@@ -47,6 +49,7 @@ export interface FeatureRequestRow {
   page_title: string;
   element: string | null;
   context: string | null;
+  screenshot_key: string | null;
   created_at: number;
   updated_at: number;
 }

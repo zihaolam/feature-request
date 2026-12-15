@@ -1,8 +1,8 @@
 # Feature requests
 
-A [react-grab](https://github.com/aidenybai/react-grab)-style feature request widget, plus a dashboard to read the requests and send them to webhooks. It all runs on one Cloudflare Worker with D1, behind Cloudflare Access.
+A [react-grab](https://github.com/aidenybai/react-grab)-style feature request widget, plus a dashboard to read the requests and send them to webhooks. It all runs on one Cloudflare Worker with D1 and R2, behind Cloudflare Access.
 
-- **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
+- **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. Or click the crop icon and drag over a part of the page to attach a screenshot. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
 - **Dashboard** (`src/dashboard`): _My requests_, _All requests_ (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
 - **Worker** (`src/worker`): Hono on D1. The dashboard's API is a tRPC router (`router.ts`), so the dashboard gets its types from the server; the widget's few routes are plain HTTP. It checks the Cloudflare Access JWT and sends signed webhooks.
 
@@ -22,7 +22,7 @@ A [react-grab](https://github.com/aidenybai/react-grab)-style feature request wi
 | `data-position`   | `center`            | `center`, `right` or `left` (toolbar position) |
 | `data-api`        | the script's origin | Base URL of the Worker                         |
 
-You can also control it from code: `window.FeatureRequest.select() / open() / close() / hide() / show() / signIn() / signOut()`. Press `Esc` to cancel and `⌘/Ctrl+Enter` to submit.
+You can also control it from code: `window.FeatureRequest.select() / screenshot() / open() / close() / hide() / show() / signIn() / signOut()`. Press `Esc` to cancel and `⌘/Ctrl+Enter` to submit.
 
 ## How sign-in works
 
@@ -33,9 +33,17 @@ The widget runs on another origin, and browsers block third-party cookies, so it
 3. The tab posts a message back to the opener and closes. The original tab also checks every 2 seconds, and again on focus or when the tab becomes visible. Either way it calls `POST /api/widget/auth/redeem` with the verifier. This only works from the same origin that started the sign-in.
 4. The token (30 days) is saved in the host page's `localStorage`. After that, the widget sends it as `Authorization: Bearer` on its API calls. The draft request stays in place while the user signs in.
 
+## Screenshots
+
+The widget draws the picture itself (`src/widget/capture.ts`), so the browser asks for no permission. It copies the page with its styles, images and fonts, and draws the part that the user selected. Iframes, and images from other sites that do not allow it (CORS), show as a grey box. The content of web components (shadow DOM) does not show.
+
+The files are in a private R2 bucket. A link looks like `/assets/img_….jpg?token=<expiry>.<signature>` and works for 30 days; the Worker checks the token before it reads the file. Anyone who has a link and can reach the Worker can open it until then, so treat links as secrets. The key that signs them is in D1 (`asset_signing_key`): delete its row to stop every link that exists. Deleting a request or a project deletes its screenshots.
+
+`/assets` is behind Cloudflare Access like the rest of the site, so only a signed-in person can open a link. For a webhook's receiver to open `screenshot_url`, add `/assets` to the Bypass app below. The token is then the only check.
+
 ## Webhooks
 
-Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, and a `dashboard_url`.
+Each new request is `POST`ed as JSON to every enabled webhook. A webhook is either for all projects or for one project. The **Webhooks** page shows the full payload. It includes the request, its project (with the description, which is a good place to name the repo), the reporter, the page, the grabbed element with its component stack, a `screenshot_url` (or null), and a `dashboard_url`.
 
 **Custom headers.** Add any header to a webhook, and mark it as secret to encrypt it. The API and the dashboard never return a secret's value. If you move a webhook to another host, you must type its secrets again, so nobody can send a stored secret to their own server.
 
@@ -52,6 +60,7 @@ Headers: `X-FR-Event` (`feature_request.created` or `ping`), `X-FR-Delivery`, `X
 ```bash
 bun install
 bunx wrangler d1 create feature-requests      # paste database_id into wrangler.jsonc
+bunx wrangler r2 bucket create feature-request-screenshots
 bun run deploy                                # build + remote migrations + deploy
 ```
 

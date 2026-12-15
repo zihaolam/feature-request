@@ -80,7 +80,23 @@ kbd { font-family: inherit; font-size: 11px; color: var(--dim); margin-left: 6px
 .chip .tag { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
 .chip .hint { color: var(--dim); }
 
+/* ---------- screenshot ---------- */
+.cropper { position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto; cursor: crosshair; touch-action: none; user-select: none; }
+.crop-box { position: fixed; display: none; border: 1px solid #fff; outline: 1px solid rgba(0,0,0,.4); box-shadow: 0 0 0 200vmax rgba(0,0,0,.35); }
+.cropper.drawing .crop-box { display: block; }
+.crop-size {
+  position: fixed; visibility: hidden; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: var(--panel);
+  font-size: 11.5px; white-space: nowrap; box-shadow: 0 0 0 1px var(--border), 0 4px 12px rgba(0,0,0,.25);
+}
+
 /* ---------- composer ---------- */
+.composer.away { display: none; }
+.c-crop { margin: 8px 12px 0; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 6px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.06); }
+.c-crop:hover { color: var(--text); background: rgba(255,255,255,.1); }
+.c-taking { margin: 8px 12px 0; }
+.c-shot { position: relative; margin: 8px 12px 0; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--border); }
+.c-shot img { display: block; width: 100%; max-height: 180px; object-fit: contain; }
+.c-shot .icon-btn { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.65); color: #fff; }
 .composer {
   position: fixed; z-index: 2147483647; width: 360px; max-width: calc(100vw - 24px); border-radius: 14px;
   background: var(--panel); pointer-events: auto; overflow: hidden;

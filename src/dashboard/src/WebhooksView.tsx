@@ -556,6 +556,7 @@ const SAMPLE_PAYLOAD = `{
       "componentStack": [{ "name": "ClaimsToolbar", "source": "src/claims/Toolbar.tsx:42:7" }]
     },
     "context": { "viewport": { "width": 1440, "height": 900 }, "userAgent": "…" },
+    "screenshot_url": "https://…/assets/img_….jpg?token=…",
     "dashboard_url": "https://…/#/request?id=fr_…"
   }
 }`;

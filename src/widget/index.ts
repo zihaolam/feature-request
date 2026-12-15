@@ -7,12 +7,13 @@
  *   data-position="center" | "right" | "left"   (toolbar placement, default "center")
  *   data-api="https://feedback.example.com"     (defaults to the script's origin)
  *
- * Global API: window.FeatureRequest.{ select(), open(), close(), show(), hide(), signIn(), signOut() }
+ * Global API: window.FeatureRequest.{ select(), screenshot(), open(), close(), show(), hide(), signIn(), signOut() }
  */
 import type {
   ElementInfo,
   RequestContext,
 } from "@feature-request/worker/element";
+import { capture, type Area } from "./capture";
 import { collectElementInfo, labelFor } from "./element-info";
 import { css } from "./styles";
 
@@ -26,6 +27,7 @@ interface Config {
 
 const I = {
   pointer: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"/></svg>`,
+  crop: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>`,
   chevron: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
   x: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
   plus: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
@@ -91,6 +93,8 @@ class Widget {
   private root: HTMLDivElement;
   private toolbar!: HTMLDivElement;
   private selectBtn!: HTMLButtonElement;
+  private cropBtn!: HTMLButtonElement;
+  private cropper: HTMLDivElement | null = null;
   private highlight: HTMLDivElement | null = null;
   private chip: HTMLDivElement | null = null;
   private menu: HTMLDivElement | null = null;
@@ -102,6 +106,8 @@ class Widget {
   private target: Element | null = null; // element attached to the open composer
   private info: ElementInfo | null = null;
   private draft = { title: "", description: "" };
+  /** The picture of the open composer. `blob` is null while it is being made. */
+  private shot: { blob: Blob | null; url: string; area: Area } | null = null;
   private submitting = false;
   private error: string | null = null;
 
@@ -229,6 +235,12 @@ class Widget {
     this.selectBtn.onclick = () =>
       this.selecting ? this.stopSelecting() : this.startSelecting();
 
+    this.cropBtn = h("button", "tb-btn tip", I.crop) as HTMLButtonElement;
+    this.cropBtn.setAttribute("data-tip", "Screenshot a part of the page");
+    this.cropBtn.setAttribute("aria-label", "Screenshot a part of the page");
+    this.cropBtn.onclick = () =>
+      this.cropper ? this.stopCropping() : this.startCropping();
+
     const newBtn = h("button", "tb-btn tip", I.plus) as HTMLButtonElement;
     newBtn.setAttribute("data-tip", "New feature request");
     newBtn.setAttribute("aria-label", "New feature request");
@@ -240,7 +252,13 @@ class Widget {
       e.stopPropagation();
       this.menu ? this.closeMenu() : this.openMenu();
     };
-    this.toolbar.append(this.selectBtn, newBtn, h("div", "tb-sep"), chev);
+    this.toolbar.append(
+      this.selectBtn,
+      this.cropBtn,
+      newBtn,
+      h("div", "tb-sep"),
+      chev,
+    );
     this.root.appendChild(this.toolbar);
   }
 
@@ -270,6 +288,7 @@ class Widget {
       m.appendChild(b);
     };
     item(I.pointer, "Select element", () => this.startSelecting());
+    item(I.crop, "Screenshot an area", () => this.startCropping());
     item(I.plus, "New request", () => this.openComposer(null));
     item(I.list, "My requests", () =>
       window.open(
@@ -302,6 +321,7 @@ class Widget {
 
   hide() {
     this.stopSelecting();
+    this.stopCropping();
     this.closeComposer();
     this.toolbar.classList.add("hidden");
   }
@@ -312,6 +332,7 @@ class Widget {
 
   // -------------------------------------------------------------- selection
   startSelecting() {
+    this.stopCropping();
     this.closeMenu();
     this.closeComposer();
     this.show();
@@ -341,6 +362,110 @@ class Widget {
       this.highlight?.remove();
       this.highlight = null;
     }
+  }
+
+  // -------------------------------------------------------------- screenshot
+  /**
+   * Drag over a part of the page, as with ⌘⇧4 on a Mac. From an open composer it adds the
+   * picture to that request; otherwise it opens a new one.
+   */
+  startCropping() {
+    if (this.cropper || this.submitting) return;
+    this.closeMenu();
+    this.stopSelecting();
+    this.show();
+    this.composer?.classList.add("away");
+    this.cropBtn.classList.add("active");
+    const layer = h("div", "cropper");
+    const box = h("div", "crop-box");
+    const size = h("div", "crop-size", "Drag to screenshot · Esc to cancel");
+    layer.append(box, size);
+    let from: { x: number; y: number } | null = null;
+    let area: Area = { x: 0, y: 0, width: 0, height: 0 };
+    const label = (x: number, y: number) => {
+      const r = size.getBoundingClientRect();
+      size.style.left = `${Math.max(4, Math.min(x + 14, innerWidth - r.width - 4))}px`;
+      size.style.top = `${Math.max(4, Math.min(y + 18, innerHeight - r.height - 4))}px`;
+      size.style.visibility = "visible";
+    };
+    layer.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      layer.setPointerCapture(e.pointerId);
+      from = { x: e.clientX, y: e.clientY };
+      area = { ...from, width: 0, height: 0 };
+    };
+    layer.onpointermove = (e) => {
+      if (from) {
+        const x = Math.max(0, Math.min(e.clientX, innerWidth));
+        const y = Math.max(0, Math.min(e.clientY, innerHeight));
+        area = {
+          x: Math.min(from.x, x),
+          y: Math.min(from.y, y),
+          width: Math.abs(x - from.x),
+          height: Math.abs(y - from.y),
+        };
+        layer.classList.add("drawing");
+        Object.assign(box.style, {
+          left: `${area.x}px`,
+          top: `${area.y}px`,
+          width: `${area.width}px`,
+          height: `${area.height}px`,
+        });
+        size.textContent = `${Math.round(area.width)} × ${Math.round(area.height)}`;
+      }
+      label(e.clientX, e.clientY);
+    };
+    layer.onpointerup = () => {
+      if (!from) return;
+      from = null;
+      // A click, or a slip of the hand: let the user try again.
+      if (area.width < 8 || area.height < 8) {
+        layer.classList.remove("drawing");
+        return;
+      }
+      this.stopCropping();
+      void this.takeShot(area);
+    };
+    layer.onpointercancel = () => this.stopCropping();
+    layer.onwheel = (e) => e.preventDefault(); // The area is fixed to the window.
+    this.root.appendChild(layer);
+    this.cropper = layer;
+  }
+
+  private stopCropping() {
+    this.cropper?.remove();
+    this.cropper = null;
+    this.cropBtn.classList.remove("active");
+    this.composer?.classList.remove("away");
+  }
+
+  private async takeShot(area: Area) {
+    if (!this.composer) this.openComposer(null);
+    this.dropShot();
+    const shot: NonNullable<Widget["shot"]> = { blob: null, url: "", area };
+    this.shot = shot;
+    this.error = null;
+    this.refreshComposer();
+    this.positionComposer();
+    try {
+      const blob = await capture(area, this.host);
+      if (this.shot !== shot) return; // Closed or replaced in the meantime.
+      shot.blob = blob;
+      shot.url = URL.createObjectURL(blob);
+    } catch (e) {
+      console.warn("[feature-request] Screenshot failed", e);
+      if (this.shot !== shot) return;
+      this.shot = null;
+      this.error = "Couldn't take a screenshot of this page.";
+    }
+    this.refreshComposer();
+    this.positionComposer();
+  }
+
+  private dropShot() {
+    if (this.shot?.url) URL.revokeObjectURL(this.shot.url);
+    this.shot = null;
   }
 
   private positionHighlight(el: Element, withChip: boolean) {
@@ -430,6 +555,7 @@ class Widget {
       (e) => {
         if (e.key === "Escape") {
           if (this.menu) this.closeMenu();
+          else if (this.cropper) this.stopCropping();
           else if (this.selecting) this.stopSelecting();
           else if (this.composer && !this.submitting) this.closeComposer();
         }
@@ -474,6 +600,7 @@ class Widget {
   }
 
   private openComposer(el: Element | null) {
+    this.stopCropping();
     this.closeMenu();
     this.closeComposer(true);
     this.show();
@@ -506,6 +633,7 @@ class Widget {
     this.composer = null;
     this.target = null;
     this.info = null;
+    this.dropShot();
     this.highlight?.remove();
     this.highlight = null;
     if (!keepDraft) this.draft = { title: "", description: "" };
@@ -532,16 +660,23 @@ class Widget {
       ? `<div class="c-target">${I.target}${comp ? `<span class="comp">${escapeText(comp)}</span>` : ""}<span>&lt;${escapeText(info.tag)}&gt;${
           info.text ? ` “${escapeText(info.text.slice(0, 40))}”` : ""
         }</span></div>`
-      : `<div class="c-target general"><span>General request${this.projectName ? ` · ${escapeText(this.projectName)}` : ""}</span></div>`;
+      : `<div class="c-target general"><span>${this.shot ? "Screenshot" : "General request"}${this.projectName ? ` · ${escapeText(this.projectName)}` : ""}</span></div>`;
     const signedIn = Boolean(this.token);
     const waiting = Boolean(this.pendingAuth);
     const mod = isMac ? "⌘" : "Ctrl";
+    const taking = Boolean(this.shot && !this.shot.blob);
+    const shot = !this.shot
+      ? `<button class="c-crop">${I.crop}Add a screenshot</button>`
+      : taking
+        ? `<div class="c-waiting c-taking"><span class="spinner"></span>Taking the screenshot…</div>`
+        : `<div class="c-shot"><img src="${this.shot.url}" alt="Screenshot" /><button class="icon-btn c-unshot" aria-label="Remove the screenshot">${I.x}</button></div>`;
     c.innerHTML = `
       <div class="c-head">${target}<button class="icon-btn c-close" aria-label="Close">${I.x}</button></div>
       <div class="c-body">
         <input class="c-title" placeholder="What should we build?" maxlength="200" />
         <textarea class="c-desc" placeholder="Describe the feature, why it matters, and how it should work…" rows="4"></textarea>
       </div>
+      ${shot}
       <div class="c-meta">${escapeText(location.host + location.pathname)}</div>
       ${this.error ? `<div class="c-error">${escapeText(this.error)}</div>` : ""}
       ${waiting ? `<div class="c-waiting"><span class="spinner"></span>Finish signing in in the new tab, then come back here.</div>` : ""}
@@ -551,7 +686,7 @@ class Widget {
           <button class="btn ghost c-cancel">Cancel</button>
           ${
             signedIn
-              ? `<button class="btn primary c-submit" ${this.submitting ? "disabled" : ""}>${this.submitting ? "Submitting…" : `Submit <kbd>${mod}↵</kbd>`}</button>`
+              ? `<button class="btn primary c-submit" ${this.submitting || taking ? "disabled" : ""}>${this.submitting ? "Submitting…" : `Submit <kbd>${mod}↵</kbd>`}</button>`
               : `<button class="btn accent c-signin">${I.logIn}${waiting ? "Reopen sign in" : "Sign in to submit"}</button>`
           }
         </div>
@@ -580,6 +715,20 @@ class Widget {
       t.onkeyup = t.onkeypress = (e) => e.stopPropagation();
     (c.querySelector(".c-close") as HTMLButtonElement).onclick = () =>
       this.closeComposer();
+    (c.querySelector(".c-crop") as HTMLButtonElement | null)?.addEventListener(
+      "click",
+      () => this.startCropping(),
+    );
+    (
+      c.querySelector(".c-unshot") as HTMLButtonElement | null
+    )?.addEventListener("click", () => {
+      if (this.submitting) return;
+      this.dropShot();
+      this.refreshComposer();
+      this.positionComposer();
+    });
+    const pic = c.querySelector<HTMLImageElement>(".c-shot img");
+    if (pic) pic.onload = () => this.positionComposer();
     (c.querySelector(".c-cancel") as HTMLButtonElement).onclick = () =>
       this.closeComposer();
     (
@@ -619,7 +768,7 @@ class Widget {
   }
 
   private async submit() {
-    if (this.submitting) return;
+    if (this.submitting || (this.shot && !this.shot.blob)) return;
     if (!this.draft.title.trim()) {
       this.error = "Give your request a short title.";
       this.refreshComposer();
@@ -630,13 +779,10 @@ class Widget {
     this.error = null;
     this.refreshComposer();
     try {
-      const res = await fetch(`${this.cfg.api}/api/widget/requests`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${this.token}`,
-        },
-        body: JSON.stringify({
+      const body = new FormData();
+      body.set(
+        "request",
+        JSON.stringify({
           projectId: this.cfg.projectId,
           title: this.draft.title.trim(),
           description: this.draft.description.trim(),
@@ -655,6 +801,13 @@ class Widget {
             referrer: document.referrer || undefined,
           } satisfies RequestContext,
         }),
+      );
+      if (this.shot?.blob)
+        body.set("screenshot", this.shot.blob, "screenshot.jpg");
+      const res = await fetch(`${this.cfg.api}/api/widget/requests`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${this.token}` },
+        body,
       });
       if (res.status === 401) {
         this.clearAuth();
@@ -666,7 +819,9 @@ class Widget {
         this.error =
           body.error === "project_not_found"
             ? `Project "${this.cfg.projectId}" doesn't exist. Check data-project-id.`
-            : "Couldn't submit your request. Please try again.";
+            : body.error === "screenshot_too_large"
+              ? "The screenshot is too large. Select a smaller area."
+              : "Couldn't submit your request. Please try again.";
         return;
       }
       const created = (await res.json()) as {
@@ -789,6 +944,10 @@ class Widget {
 
   select() {
     this.startSelecting();
+  }
+
+  screenshot() {
+    this.startCropping();
   }
 }
 

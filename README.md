@@ -43,7 +43,7 @@ Headers: `X-FR-Event` (`feature_request.created` or `ping`), `X-FR-Delivery`, `X
 
 ```bash
 bun install
-bunx wrangler d1 create feature-request       # paste database_id into wrangler.jsonc
+bunx wrangler d1 create feature-requests      # paste database_id into wrangler.jsonc
 bun run deploy                                # build + remote migrations + deploy
 ```
 
@@ -69,4 +69,6 @@ bun run dev                                   # builds, then wrangler dev on :87
 
 Open http://localhost:8787 for the dashboard. Create a project, put its id into `example/index.html`, and serve that file from another port (e.g. `bunx serve -l 5173 example`) to try the widget across origins. In dev mode, plain `http://` webhook URLs are allowed so `bun run webhook:receiver` (`example/webhook-receiver.ts`) works. To work on the dashboard with hot reload, run `bun run dev:dashboard` on :3300; it forwards requests to wrangler.
 
-Bun does everything: it installs packages (`bun.lock`), runs the scripts, bundles the widget (`Bun.build`, `scripts/build-widget.ts`), checks types (`bun run typecheck`, which runs `bun check` on the worker, widget, dashboard and scripts) and formats (`bun run format`, `bun fmt`). Vite, run with `bunx --bun`, builds the dashboard.
+`src/worker`, `src/widget` and `src/dashboard` are Bun workspaces, each with its own `package.json` and `tsconfig.json`. Add a dependency to one with `bun add <package> --cwd src/dashboard`. A new workspace also needs an entry in the root `tsconfig.json`'s `references`.
+
+Bun does everything: it installs packages (`bun.lock`), runs the scripts, bundles the widget (`Bun.build`, `scripts/build-widget.ts`), checks types (`bun check`, which follows the `references` in the root `tsconfig.json` to the worker, widget, dashboard and scripts) and formats (`bun run format`, `bun fmt`). Vite, run with `bunx --bun`, builds the dashboard.

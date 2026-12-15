@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "feature-request",
+  "account_id": "df3bda835b307b80b99f5f4472fd33ee",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -16,8 +17,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "feature-request",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_name": "feature-requests",
+      "database_id": "98668583-658f-4483-8189-9c03b9b9622b",
       "migrations_dir": "migrations",
     },
   ],

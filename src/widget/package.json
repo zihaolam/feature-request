@@ -1,0 +1,8 @@
+{
+  "name": "@feature-request/widget",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun check"
+  }
+}

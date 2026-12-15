@@ -18,12 +18,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { projectsQuery, requestsQuery, STATUSES, STATUS_LABELS } from "./api";
 import { hostPath, timeAgo } from "./format";
 import LoadError from "./LoadError";
 import Loading from "./Loading";
 import { go, hrefOf } from "./route";
+import { STATUSES, STATUS_LABELS } from "./status";
 import StatusBadge, { StatusDot } from "./StatusBadge";
+import { trpc } from "./trpc";
 
 const ANY = "__any";
 
@@ -35,11 +36,14 @@ export default function RequestsView({
   query: URLSearchParams;
 }) {
   const project = query.get("project");
-  const status = query.get("status");
+  // The URL can hold anything: only a known status is a filter.
+  const status = STATUSES.find((s) => s === query.get("status")) ?? null;
   const q = query.get("q") ?? "";
   const [search, setSearch] = useState(q);
-  const projects = useQuery(projectsQuery());
-  const requests = useQuery(requestsQuery({ scope, project, status, q }));
+  const projects = useQuery(trpc.projects.list.queryOptions());
+  const requests = useQuery(
+    trpc.requests.list.queryOptions({ scope, project, status, q, limit: 100 }),
+  );
 
   const set = (patch: Record<string, string | null>) =>
     go(scope, { project, status, q: q || null, ...patch });

@@ -44,20 +44,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  api,
-  ApiError,
-  deliveriesQuery,
-  encryptionKeyQuery,
-  projectsQuery,
-  webhooksQuery,
-  type Webhook,
-} from "./api";
 import CopyButton, { CodeBlock } from "./CopyButton";
 import { timeAgo } from "./format";
 import HeadersEditor, { keepsStored, newRow, toRows } from "./HeadersEditor";
 import LoadError from "./LoadError";
 import Loading from "./Loading";
+import { errorCode, trpc, type Webhook } from "./trpc";
 
 const ALL = "__all";
 
@@ -115,7 +107,7 @@ function WebhookDialog({
   webhook?: Webhook;
 }) {
   const qc = useQueryClient();
-  const projects = useQuery(projectsQuery());
+  const projects = useQuery(trpc.projects.list.queryOptions());
   const [name, setName] = useState(webhook?.name ?? "");
   const [url, setUrl] = useState(webhook?.url ?? "");
   const [project, setProject] = useState(webhook?.project_id ?? ALL);
@@ -129,43 +121,53 @@ function WebhookDialog({
     setHeaders([]);
     setTemplate("");
     setCreated(null);
-    save.reset();
+    create.reset();
   };
   const close = (o: boolean) => {
     onOpenChange(o);
     if (!o && !webhook) reset();
   };
-  const save = useMutation({
-    mutationFn: () => {
-      const json = {
-        name,
-        url,
-        project_id: project === ALL ? null : project,
-        body_template: template.trim() || null,
-        // An empty secret has no value: the server keeps the stored one.
-        headers: headers
-          .filter((h) => h.name.trim() || h.value.trim())
-          .map(({ name, value, secret }) => ({ name, value, secret })),
-      };
-      return webhook
-        ? api<Webhook>(`/webhooks/${webhook.id}`, { method: "PATCH", json })
-        : api<Webhook>("/webhooks", { method: "POST", json });
-    },
-    onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["webhooks"] });
-      void qc.invalidateQueries({ queryKey: ["encryption-key"] });
-      // Only a receiver of the default body checks the signature.
-      if (!webhook && !saved.body_template && saved.signing_secret)
-        setCreated(saved.signing_secret);
-      else close(false);
-    },
-  });
-  const error =
-    save.error instanceof ApiError && ERRORS[save.error.code]
-      ? ERRORS[save.error.code]
-      : save.isError
-        ? "Could not save the webhook."
-        : null;
+  const saved = () => {
+    void qc.invalidateQueries(trpc.webhooks.pathFilter());
+    void qc.invalidateQueries(trpc.encryptionKey.pathFilter());
+  };
+  const create = useMutation(
+    trpc.webhooks.create.mutationOptions({
+      onSuccess: (hook) => {
+        saved();
+        // Only a receiver of the default body checks the signature.
+        if (hook.body_template) close(false);
+        else setCreated(hook.signing_secret);
+      },
+    }),
+  );
+  const update = useMutation(
+    trpc.webhooks.update.mutationOptions({
+      onSuccess: () => {
+        saved();
+        close(false);
+      },
+    }),
+  );
+  const save = webhook ? update : create;
+  const submit = () => {
+    const input = {
+      name,
+      url,
+      project_id: project === ALL ? null : project,
+      body_template: template.trim() || null,
+      // An empty secret has no value: the server keeps the stored one.
+      headers: headers
+        .filter((h) => h.name.trim() || h.value.trim())
+        .map(({ name, value, secret }) => ({ name, value, secret })),
+    };
+    if (webhook) update.mutate({ id: webhook.id, ...input });
+    else create.mutate(input);
+  };
+  const error = save.isError
+    ? (ERRORS[errorCode(save.error)?.message ?? ""] ??
+      "Could not save the webhook.")
+    : null;
   if (created)
     return (
       <Dialog open={open} onOpenChange={close}>
@@ -190,7 +192,7 @@ function WebhookDialog({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            submit();
           }}
         >
           <DialogHeader>
@@ -309,7 +311,9 @@ export function NewWebhookButton() {
 }
 
 function Deliveries({ id }: { id: string }) {
-  const q = useQuery({ ...deliveriesQuery(id), refetchInterval: 10_000 });
+  const q = useQuery(
+    trpc.webhooks.deliveries.queryOptions({ id }, { refetchInterval: 10_000 }),
+  );
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError error={q.error} />;
   if (q.data.length === 0)
@@ -358,27 +362,21 @@ function Deliveries({ id }: { id: string }) {
 function WebhookCard({ hook }: { hook: Webhook }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const invalidate = () => {
-    void qc.invalidateQueries({ queryKey: ["webhooks"] });
-    void qc.invalidateQueries({ queryKey: ["deliveries", hook.id] });
-  };
-  const patch = useMutation({
-    mutationFn: (json: Record<string, unknown>) =>
-      api<Webhook>(`/webhooks/${hook.id}`, { method: "PATCH", json }),
-    onSuccess: invalidate,
-  });
-  const test = useMutation({
-    mutationFn: () =>
-      api<{
-        ok: boolean;
-        last: { status_code: number | null; error: string | null } | null;
-      }>(`/webhooks/${hook.id}/test`, { method: "POST" }),
-    onSettled: invalidate,
-  });
-  const remove = useMutation({
-    mutationFn: () => api(`/webhooks/${hook.id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
-  });
+  const { id } = hook;
+  const invalidate = () =>
+    void qc.invalidateQueries(trpc.webhooks.pathFilter());
+  const update = useMutation(
+    trpc.webhooks.update.mutationOptions({ onSuccess: invalidate }),
+  );
+  const rotate = useMutation(
+    trpc.webhooks.rotateSigningSecret.mutationOptions(),
+  );
+  const test = useMutation(
+    trpc.webhooks.test.mutationOptions({ onSettled: invalidate }),
+  );
+  const remove = useMutation(
+    trpc.webhooks.delete.mutationOptions({ onSuccess: invalidate }),
+  );
 
   return (
     <Card className="gap-4">
@@ -412,7 +410,7 @@ function WebhookCard({ hook }: { hook: Webhook }) {
         <CardAction className="flex items-center gap-2">
           <Switch
             checked={hook.enabled}
-            onCheckedChange={(enabled) => patch.mutate({ enabled })}
+            onCheckedChange={(enabled) => update.mutate({ id, enabled })}
             aria-label="Enabled"
           />
         </CardAction>
@@ -433,15 +431,13 @@ function WebhookCard({ hook }: { hook: Webhook }) {
             </dl>
           </div>
         )}
-        {patch.data?.signing_secret && (
-          <SigningSecret secret={patch.data.signing_secret} />
-        )}
+        {rotate.data && <SigningSecret secret={rotate.data.signing_secret} />}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             disabled={test.isPending}
-            onClick={() => test.mutate()}
+            onClick={() => test.mutate({ id })}
           >
             <SendIcon /> {test.isPending ? "Sending…" : "Send test ping"}
           </Button>
@@ -457,7 +453,7 @@ function WebhookCard({ hook }: { hook: Webhook }) {
                   "Make a new signing secret? The old one stops working at once.",
                 )
               )
-                patch.mutate({ rotate_secret: true });
+                rotate.mutate({ id });
             }}
           >
             <RefreshCwIcon /> New signing secret
@@ -468,7 +464,7 @@ function WebhookCard({ hook }: { hook: Webhook }) {
             className="text-destructive"
             onClick={() => {
               if (confirm(`Delete the webhook "${hook.name}"?`))
-                remove.mutate();
+                remove.mutate({ id });
             }}
           >
             <Trash2Icon /> Delete
@@ -511,13 +507,14 @@ function WebhookCard({ hook }: { hook: Webhook }) {
 
 function EncryptionKeyCard() {
   const qc = useQueryClient();
-  const q = useQuery(encryptionKeyQuery());
-  const rotate = useMutation({
-    mutationFn: () => api("/encryption-key/rotate", { method: "POST" }),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: ["encryption-key"] }),
-  });
-  if (!q.data?.key) return null;
+  const q = useQuery(trpc.encryptionKey.get.queryOptions());
+  const rotate = useMutation(
+    trpc.encryptionKey.rotate.mutationOptions({
+      onSuccess: () =>
+        void qc.invalidateQueries(trpc.encryptionKey.pathFilter()),
+    }),
+  );
+  if (!q.data) return null;
   return (
     <Card>
       <CardHeader>
@@ -525,7 +522,7 @@ function EncryptionKeyCard() {
         <CardDescription>
           {rotate.isError
             ? "Could not rotate the key. The old key still works."
-            : `Encrypts the secrets. Made ${timeAgo(q.data.key.created_at)} by ${q.data.key.created_by}.`}
+            : `Encrypts the secrets. Made ${timeAgo(q.data.created_at)} by ${q.data.created_by}.`}
         </CardDescription>
         <CardAction>
           <Button
@@ -570,7 +567,7 @@ if (!timingSafeEqual(expected, req.headers["x-fr-signature"])) reject();
 if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) reject(); // replay window`;
 
 export default function WebhooksView() {
-  const hooks = useQuery(webhooksQuery());
+  const hooks = useQuery(trpc.webhooks.list.queryOptions());
   const [creating, setCreating] = useState(false);
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">

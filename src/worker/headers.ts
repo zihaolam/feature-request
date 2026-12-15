@@ -1,4 +1,5 @@
 /** The custom headers of a webhook: checks what the dashboard sends, and encrypts secrets. */
+import { TRPCError } from "@trpc/server";
 import { encryptSecret, headerContext } from "./secrets";
 import type { Env, WebhookHeader } from "./types";
 
@@ -9,16 +10,17 @@ const VALUE = /^[\x21-\x7e]([\x20-\x7e]{0,3998}[\x21-\x7e])?$/;
 const RESERVED =
   /^(host|content-length|content-type|connection|transfer-encoding|user-agent|x-fr-.*)$/i;
 
-/** A secret with no `value` keeps the value that is stored under the same name. */
 export interface HeaderInput {
-  name?: unknown;
-  value?: unknown;
-  secret?: unknown;
+  name: string;
+  /** A secret with no value keeps the value that is stored under the same name. */
+  value?: string;
+  secret: boolean;
 }
 
-export class HeaderError extends Error {
-  constructor(public code: string) {
-    super(code);
+/** The message is a code that the dashboard turns into text. */
+class HeaderError extends TRPCError {
+  constructor(message: string) {
+    super({ code: "BAD_REQUEST", message });
   }
 }
 
@@ -26,17 +28,16 @@ export async function buildHeaders(
   env: Env,
   user: string,
   hookId: string,
-  input: unknown,
+  input: HeaderInput[],
   stored: WebhookHeader[],
 ): Promise<WebhookHeader[]> {
-  if (!Array.isArray(input) || input.length > MAX_HEADERS)
-    throw new HeaderError("invalid_headers");
+  if (input.length > MAX_HEADERS) throw new HeaderError("too_many_headers");
   const seen = new Set<string>();
   const out: WebhookHeader[] = [];
-  for (const h of input as HeaderInput[]) {
-    const name = typeof h?.name === "string" ? h.name.trim() : "";
-    const value = typeof h?.value === "string" ? h.value.trim() : "";
-    const secret = h?.secret === true;
+  for (const h of input) {
+    const name = h.name.trim();
+    const value = h.value?.trim() ?? "";
+    const { secret } = h;
     if (!NAME.test(name)) throw new HeaderError("invalid_header_name");
     if (RESERVED.test(name)) throw new HeaderError("reserved_header");
     if (seen.has(name.toLowerCase())) throw new HeaderError("duplicate_header");

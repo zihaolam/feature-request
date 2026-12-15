@@ -1,21 +1,9 @@
 /** Collects context about a grabbed DOM element, similar to what react-grab copies. */
 
-export interface ComponentFrame {
-  name: string;
-  source?: string;
-}
-
-export interface ElementInfo {
-  selector: string;
-  tag: string;
-  id?: string;
-  classes?: string[];
-  text?: string;
-  html: string;
-  attributes: Record<string, string>;
-  rect: { x: number; y: number; width: number; height: number };
-  componentStack: ComponentFrame[];
-}
+import type {
+  ComponentFrame,
+  ElementInfo,
+} from "@feature-request/worker/element";
 
 const INTERESTING_ATTRS = [
   "data-testid",

@@ -9,7 +9,11 @@
  *
  * Global API: window.FeatureRequest.{ select(), open(), close(), show(), hide(), signIn(), signOut() }
  */
-import { collectElementInfo, labelFor, type ElementInfo } from "./element-info";
+import type {
+  ElementInfo,
+  RequestContext,
+} from "@feature-request/worker/element";
+import { collectElementInfo, labelFor } from "./element-info";
 import { css } from "./styles";
 
 type Position = "center" | "right" | "left";
@@ -649,7 +653,7 @@ class Widget {
             userAgent: navigator.userAgent,
             language: navigator.language,
             referrer: document.referrer || undefined,
-          },
+          } satisfies RequestContext,
         }),
       });
       if (res.status === 401) {

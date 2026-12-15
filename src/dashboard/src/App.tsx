@@ -13,7 +13,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { requestQuery } from "./api";
+import { trpc } from "./trpc";
 import AppSidebar, { VIEW_LABELS } from "./AppSidebar";
 import ProjectsView, { NewProjectButton } from "./ProjectsView";
 import RequestsView from "./RequestsView";
@@ -26,7 +26,7 @@ export default function App() {
   const { view, query } = useRoute();
   const requestId = view === "request" ? query.get("id") : null;
   const request = useQuery({
-    ...requestQuery(requestId ?? ""),
+    ...trpc.requests.get.queryOptions({ id: requestId ?? "" }),
     enabled: requestId !== null,
   });
   const back = query.get("back");

@@ -1,18 +1,14 @@
 import { AlertCircleIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ApiError } from "./api";
+import { errorCode } from "./trpc";
 
 const textOf = (error: unknown, fallback: string) => {
-  if (error instanceof ApiError && error.status === 401)
+  const e = errorCode(error);
+  if (e?.code === "UNAUTHORIZED")
     return "Your Cloudflare Access sign-in has expired. Reload the page to sign in again.";
-  if (error instanceof ApiError && error.status === 404)
+  if (e?.code === "NOT_FOUND")
     return "This could not be found. It may have been deleted.";
-  if (
-    error instanceof ApiError &&
-    error.status === 500 &&
-    error.code.startsWith("Server misconfigured")
-  )
-    return error.code;
+  if (e?.message.startsWith("Server misconfigured")) return e.message;
   return fallback;
 };
 

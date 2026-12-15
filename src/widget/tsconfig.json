@@ -10,5 +10,10 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["."]
+  "include": ["."],
+  "references": [
+    {
+      "path": "../worker"
+    }
+  ]
 }

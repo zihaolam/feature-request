@@ -4,7 +4,7 @@ A [react-grab](https://github.com/aidenybai/react-grab)-style feature request wi
 
 - **Widget** (`src/widget`): one `<script>` tag. It shows a dark floating toolbar (bottom-center, or bottom-right/left). Click the pointer, hover any element, click it, and describe the feature you want. The request records the element's selector, HTML, text, React component stack, page URL and viewport.
 - **Dashboard** (`src/dashboard`): _My requests_, _All requests_ (everyone sees everything), request details with status, **Projects** (create one and copy its embed snippet) and **Webhooks** (configure, test, see deliveries, rotate secrets). It uses the same stack as `techlawdify/telemetry`: React 19, Vite, Tailwind v4, shadcn/ui (new-york, neutral), radix-ui, lucide, TanStack Query, Poppins, and hash routing.
-- **Worker** (`src/worker`): a Hono API on D1. It checks the Cloudflare Access JWT and sends signed webhooks.
+- **Worker** (`src/worker`): Hono on D1. The dashboard's API is a tRPC router (`router.ts`), so the dashboard gets its types from the server; the widget's few routes are plain HTTP. It checks the Cloudflare Access JWT and sends signed webhooks.
 
 ## Embedding
 

@@ -1,3 +1,5 @@
+import type { D1Database, Fetcher } from "@cloudflare/workers-types";
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -69,5 +71,20 @@ export interface WebhookRow {
   project_id: string | null;
   enabled: number;
   created_by: string;
+  created_at: number;
+}
+
+export interface DeliveryRow {
+  id: string;
+  webhook_id: string;
+  /** Null for a test. */
+  request_id: string | null;
+  event: string;
+  attempt: number;
+  status_code: number | null;
+  ok: number;
+  error: string | null;
+  response_body: string | null;
+  duration_ms: number | null;
   created_at: number;
 }

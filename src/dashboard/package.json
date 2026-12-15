@@ -10,6 +10,9 @@
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",
     "@tanstack/react-query": "^5.108.4",
+    "@trpc/client": "^11.36.15",
+    "@trpc/server": "^11.36.15",
+    "@trpc/tanstack-react-query": "^11.36.15",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.85.0",
@@ -19,6 +22,7 @@
     "tailwind-merge": "^3.7.2"
   },
   "devDependencies": {
+    "@feature-request/worker": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

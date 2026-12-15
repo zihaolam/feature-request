@@ -4,6 +4,7 @@
  * the dashboard and a look at the `webhooks` table. It does not protect them from a person
  * who can read the whole database.
  */
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Env, WebhookHeader, WebhookRow } from "./types";
 import { now, randomId } from "./util";
 

@@ -2,7 +2,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import type { WebhookHeader } from "./api";
+import type { WebhookHeader } from "./trpc";
 
 export interface HeaderRow {
   key: string;
@@ -25,7 +25,7 @@ export const toRows = (headers: WebhookHeader[]) =>
   headers.map((h) =>
     newRow({
       name: h.name,
-      value: h.value ?? "",
+      value: h.secret ? "" : h.value,
       secret: h.secret,
       stored: h.secret ? h.name : undefined,
     }),

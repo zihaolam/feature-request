@@ -9,12 +9,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, meQuery, requestQuery } from "./api";
 import { dateTime, timeAgo } from "./format";
 import LoadError from "./LoadError";
 import Loading from "./Loading";
 import { go } from "./route";
 import { StatusSelect } from "./StatusBadge";
+import { trpc } from "./trpc";
 
 function Row({
   label,
@@ -33,32 +33,34 @@ function Row({
 
 export default function RequestView({ id }: { id: string }) {
   const qc = useQueryClient();
-  const me = useQuery(meQuery());
-  const req = useQuery({ ...requestQuery(id), refetchInterval: 10_000 });
-  const redeliver = useMutation({
-    mutationFn: () => api(`/requests/${id}/redeliver`, { method: "POST" }),
-    onSuccess: () =>
-      setTimeout(
-        () => void qc.invalidateQueries({ queryKey: ["request", id] }),
-        1500,
-      ),
-  });
-  const remove = useMutation({
-    mutationFn: () => api(`/requests/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["requests"] });
-      go("mine");
-    },
-  });
+  const me = useQuery(trpc.me.queryOptions());
+  const req = useQuery(
+    trpc.requests.get.queryOptions({ id }, { refetchInterval: 10_000 }),
+  );
+  const redeliver = useMutation(
+    trpc.requests.redeliver.mutationOptions({
+      onSuccess: () =>
+        setTimeout(
+          () =>
+            void qc.invalidateQueries(trpc.requests.get.queryFilter({ id })),
+          1500,
+        ),
+    }),
+  );
+  const remove = useMutation(
+    trpc.requests.delete.mutationOptions({
+      onSuccess: () => {
+        void qc.invalidateQueries(trpc.requests.list.pathFilter());
+        go("mine");
+      },
+    }),
+  );
 
   if (req.isPending) return <Loading />;
   if (req.isError) return <LoadError error={req.error} />;
   const r = req.data;
   const el = r.element;
-  const ctx = r.context as {
-    viewport?: { width: number; height: number };
-    userAgent?: string;
-  } | null;
+  const ctx = r.context;
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 lg:grid-cols-[1fr_20rem]">
@@ -89,6 +91,23 @@ export default function RequestView({ id }: { id: string }) {
             )}
           </CardContent>
         </Card>
+
+        {r.screenshot_url && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Screenshot</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <a href={r.screenshot_url} target="_blank" rel="noreferrer">
+                <img
+                  src={r.screenshot_url}
+                  alt="The part of the page that the reporter selected"
+                  className="max-h-[32rem] max-w-full rounded-md border"
+                />
+              </a>
+            </CardContent>
+          </Card>
+        )}
 
         {el && (
           <Card>
@@ -161,7 +180,7 @@ export default function RequestView({ id }: { id: string }) {
               variant="outline"
               size="sm"
               disabled={redeliver.isPending}
-              onClick={() => redeliver.mutate()}
+              onClick={() => redeliver.mutate({ id })}
             >
               <RotateCwIcon
                 className={redeliver.isPending ? "animate-spin" : ""}
@@ -253,7 +272,7 @@ export default function RequestView({ id }: { id: string }) {
               if (
                 confirm("Delete this feature request? This cannot be undone.")
               )
-                remove.mutate();
+                remove.mutate({ id });
             }}
           >
             <Trash2Icon /> Delete request

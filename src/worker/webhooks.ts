@@ -1,3 +1,5 @@
+import type { ZodType } from "zod";
+import { contextSchema, elementSchema } from "./element";
 import { decryptSecret, headerContext, signingContext } from "./secrets";
 import type {
   Env,
@@ -15,10 +17,11 @@ const ATTEMPT_TIMEOUT_MS = 10_000;
 /** A system with its own body can be slow to answer, and is not called again after a timeout. */
 const TEMPLATE_TIMEOUT_MS = 20_000;
 
-function parseJson(raw: string | null): unknown {
+/** Null when it is absent, was cut, or is not what the widget sends. */
+function parseStored<T>(schema: ZodType<T>, raw: string | null): T | null {
   if (!raw) return null;
   try {
-    return JSON.parse(raw);
+    return schema.safeParse(JSON.parse(raw)).data ?? null;
   } catch {
     return null;
   }
@@ -29,6 +32,7 @@ export function serializeRequest(
   row: FeatureRequestRow,
   project: Pick<ProjectRow, "id" | "name"> & { description?: string | null },
   origin: string,
+  screenshotUrl: string | null,
 ) {
   return {
     id: row.id,
@@ -43,8 +47,10 @@ export function serializeRequest(
     },
     reporter: { email: row.reporter_email },
     page: { url: row.page_url, title: row.page_title },
-    element: parseJson(row.element),
-    context: parseJson(row.context),
+    element: parseStored(elementSchema, row.element),
+    context: parseStored(contextSchema, row.context),
+    /** Works for 30 days. */
+    screenshot_url: screenshotUrl,
     dashboard_url: `${origin}/#/request?id=${row.id}`,
     created_at: new Date(row.created_at).toISOString(),
     updated_at: new Date(row.updated_at).toISOString(),
@@ -74,6 +80,7 @@ function sampleRequest(): SerializedRequest {
     page: { url: "https://example.com/", title: "Test page" },
     element: null,
     context: null,
+    screenshot_url: null,
     dashboard_url: "https://example.com/",
     created_at: at,
     updated_at: at,

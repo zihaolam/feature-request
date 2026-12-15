@@ -4,7 +4,7 @@
   "description": "React-grab style feature request widget + dashboard on Cloudflare Workers and D1",
   "scripts": {
     "build": "bun run --cwd src/dashboard build && bun scripts/build-widget.ts --minify",
-    "dev": "bun run build && bunx wrangler dev",
+    "dev": "bun run build && bunx wrangler dev --host localhost:8787",
     "dev:dashboard": "bun run --cwd src/dashboard dev",
     "db:migrate:local": "bunx wrangler d1 migrations apply feature-requests --local",
     "db:migrate": "bunx wrangler d1 migrations apply feature-requests --remote",

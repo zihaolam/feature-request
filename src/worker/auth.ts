@@ -64,26 +64,6 @@ function getCookieFromHeader(
   return null;
 }
 
-/** Middleware for dashboard routes: requires a valid Cloudflare Access identity. */
-export const requireAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const user = await getAccessUser(c.req.raw, c.env);
-  if (!user) {
-    const configured =
-      Boolean(c.env.ACCESS_TEAM_DOMAIN && c.env.ACCESS_AUD) ||
-      Boolean(c.env.DEV_USER_EMAIL);
-    return c.json(
-      {
-        error: configured
-          ? "Not authenticated with Cloudflare Access"
-          : "Server misconfigured: set ACCESS_TEAM_DOMAIN and ACCESS_AUD",
-      },
-      configured ? 401 : 500,
-    );
-  }
-  c.set("user", user);
-  await next();
-};
-
 // ---------------------------------------------------------------------------
 // Widget bearer tokens
 // ---------------------------------------------------------------------------

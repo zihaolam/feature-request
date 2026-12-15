@@ -6,10 +6,17 @@
     "typecheck": "bun check"
   },
   "dependencies": {
+    "@trpc/server": "^11.36.15",
     "hono": "^4.13.23",
-    "jose": "^6.2.19"
+    "jose": "^6.2.19",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1"
+  },
+  "exports": {
+    "./router": "./router.ts",
+    "./types": "./types.ts",
+    "./element": "./element.ts"
   }
 }

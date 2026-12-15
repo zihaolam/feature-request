@@ -54,6 +54,8 @@ export function safeEqual(a: string, b: string): boolean {
   return r === 0;
 }
 
+export const originOf = (url: string) => new URL(url).origin;
+
 export function now(): number {
   return Date.now();
 }

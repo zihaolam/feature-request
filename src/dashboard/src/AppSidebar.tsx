@@ -21,7 +21,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { meQuery, projectsQuery } from "./api";
+import { trpc } from "./trpc";
 import { initials } from "./format";
 import { hrefOf, type View } from "./route";
 
@@ -82,8 +82,8 @@ function NavGroup({
 }
 
 export default function AppSidebar({ active }: { active: View }) {
-  const me = useQuery(meQuery());
-  const projects = useQuery(projectsQuery());
+  const me = useQuery(trpc.me.queryOptions());
+  const projects = useQuery(trpc.projects.list.queryOptions());
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>

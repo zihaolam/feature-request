@@ -8,13 +8,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import {
-  api,
-  STATUSES,
-  STATUS_LABELS,
-  type FeatureRequest,
-  type Status,
-} from "./api";
+import { STATUSES, STATUS_LABELS, type Status } from "./status";
+import { trpc } from "./trpc";
 
 const DOT: Record<Status, string> = {
   open: "bg-sky-500",
@@ -39,23 +34,23 @@ export default function StatusBadge({ status }: { status: Status }) {
 }
 
 /** A status picker that saves on change. */
-export function StatusSelect({ request }: { request: FeatureRequest }) {
+export function StatusSelect({
+  request,
+}: {
+  request: { id: string; status: Status };
+}) {
   const qc = useQueryClient();
-  const update = useMutation({
-    mutationFn: (status: Status) =>
-      api<FeatureRequest>(`/requests/${request.id}`, {
-        method: "PATCH",
-        json: { status },
-      }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["request", request.id] });
-      void qc.invalidateQueries({ queryKey: ["requests"] });
-    },
-  });
+  const update = useMutation(
+    trpc.requests.setStatus.mutationOptions({
+      onSuccess: () => void qc.invalidateQueries(trpc.requests.pathFilter()),
+    }),
+  );
   return (
     <Select
-      value={update.variables ?? request.status}
-      onValueChange={(v) => update.mutate(v as Status)}
+      value={update.variables?.status ?? request.status}
+      onValueChange={(v) =>
+        update.mutate({ id: request.id, status: v as Status })
+      }
     >
       <SelectTrigger size="sm" className="w-40 bg-background">
         <SelectValue />

@@ -21,12 +21,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { api, projectsQuery, type Project } from "./api";
 import CopyButton, { CodeBlock } from "./CopyButton";
 import { timeAgo } from "./format";
 import LoadError from "./LoadError";
 import Loading from "./Loading";
 import { hrefOf } from "./route";
+import { trpc, type Project } from "./trpc";
 
 export const embedSnippet = (projectId: string) =>
   `<script\n  src="${window.location.origin}/widget.js"\n  data-project-id="${projectId}"\n  defer\n></script>`;
@@ -96,22 +96,21 @@ function ProjectDialog({
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const create = useMutation({
-    mutationFn: () =>
-      api<Project>("/projects", {
-        method: "POST",
-        json: { name, description },
-      }),
-    onSuccess: (p) => {
-      void qc.invalidateQueries({ queryKey: ["projects"] });
-      onOpenChange(false);
-      setName("");
-      setDescription("");
-      window.dispatchEvent(
-        new CustomEvent("feature-request:show-embed", { detail: p }),
-      );
-    },
-  });
+  const create = useMutation(
+    trpc.projects.create.mutationOptions({
+      onSuccess: (p) => {
+        void qc.invalidateQueries(trpc.projects.pathFilter());
+        onOpenChange(false);
+        setName("");
+        setDescription("");
+        window.dispatchEvent(
+          new CustomEvent<Project>("feature-request:show-embed", {
+            detail: p,
+          }),
+        );
+      },
+    }),
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -119,7 +118,7 @@ function ProjectDialog({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            create.mutate({ name, description });
           }}
         >
           <DialogHeader>
@@ -185,16 +184,17 @@ export function NewProjectButton() {
 
 export default function ProjectsView() {
   const qc = useQueryClient();
-  const projects = useQuery(projectsQuery());
+  const projects = useQuery(trpc.projects.list.queryOptions());
   const [embed, setEmbed] = useState<Project | null>(null);
   const [creating, setCreating] = useState(false);
-  const remove = useMutation({
-    mutationFn: (id: string) => api(`/projects/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["projects"] });
-      void qc.invalidateQueries({ queryKey: ["requests"] });
-    },
-  });
+  const remove = useMutation(
+    trpc.projects.delete.mutationOptions({
+      onSuccess: () => {
+        void qc.invalidateQueries(trpc.projects.pathFilter());
+        void qc.invalidateQueries(trpc.requests.pathFilter());
+      },
+    }),
+  );
 
   // A freshly created project opens its embed instructions.
   useEffect(() => {
@@ -259,7 +259,7 @@ export default function ProjectsView() {
                         `Delete "${p.name}" and its ${p.request_count} request(s)? This cannot be undone.`,
                       )
                     )
-                      remove.mutate(p.id);
+                      remove.mutate({ id: p.id });
                   }}
                 >
                   <Trash2Icon />

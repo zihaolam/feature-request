@@ -7,10 +7,12 @@
     "types": ["@cloudflare/workers-types"],
     "jsx": "react-jsx",
     "strict": true,
-    "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.types/worker"
   },
   "include": ["."]
 }
